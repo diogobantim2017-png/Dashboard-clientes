@@ -12,7 +12,7 @@
   const cfg = window.CRUZ_CONFIG || {};
   const TABELA = 'cruz_interacoes';
   const TABELA_APELIDOS = 'cruz_apelidos';
-  const VERSAO = '9';
+  const VERSAO = '11';
   const COLUNAS_SEM_ORIGEM = 'id,evento,data_evento,empresa,setor,nome,cargo,interacao,observacoes,lote,arquivo,enviado_por,enviado_por_nome,enviado_por_id,criado_em,mu,grade,lista';
   const COLUNAS = `${COLUNAS_SEM_ORIGEM},origem`;
 
@@ -736,6 +736,14 @@
     }
   }
 
+  // "120 interações, 45 por scan de crachá" (ou só "78 leituras" numa lista só de scan).
+  const textoLinhas = (linhas, scans = 0) => {
+    if (scans && scans >= linhas) return plural(linhas, 'leitura', 'leituras');
+    const base = plural(linhas, 'interação', 'interações');
+    return scans ? `${base}, ${fmtN(scans)} por scan de crachá` : base;
+  };
+  const marcaDaLista = (linhas, scans = 0) => (scans ? V.marcaScan(scans >= linhas ? 'Scan de crachá' : 'Com scan de crachá') : null);
+
   /* ---------- Aba Scan de crachá ---------- */
 
   const LIMITE_SCAN = 100;
@@ -865,15 +873,15 @@
       caixa.replaceChildren(...listas.map((ls) => el('li', { class: 'lista-bloco' },
         el('div', { class: 'lista-topo' },
           el('span', { class: 'lote-texto' },
-            el('span', { class: 'lista-nome' }, el('b', { text: ls.lista }), ls.scan ? V.marcaScan() : null),
-            el('span', { text: `${plural(ls.linhas, ls.scan ? 'leitura' : 'interação', ls.scan ? 'leituras' : 'interações')} de ${plural(ls.eventos.length, 'evento', 'eventos')}` })),
+            el('span', { class: 'lista-nome' }, el('b', { text: ls.lista }), marcaDaLista(ls.linhas, ls.scans)),
+            el('span', { text: `${textoLinhas(ls.linhas, ls.scans)} de ${plural(ls.eventos.length, 'evento', 'eventos')}` })),
           el('button', { type: 'button', class: 'botao botao-perigo', text: 'Excluir a lista', 'data-lista': ls.lista, 'aria-label': `Excluir a lista ${ls.lista} inteira` })),
         el('ul', { class: 'envios' }, ...ls.envios.map((e) => {
           const nome = quemEnviou(e);
           const texto = [fmtQuando(e.criado_em), nome ? `por ${nome}` : '', e.arquivo].filter(Boolean).join(', ');
           return el('li', {},
             el('span', { class: 'lote-texto' },
-              el('span', {}, el('span', { text: `${texto}: ${plural(e.linhas, ls.scan ? 'leitura' : 'interação', ls.scan ? 'leituras' : 'interações')}` }), ehMinha(e) ? el('span', { class: 'lote-voce', text: 'seu envio' }) : null)),
+              el('span', {}, el('span', { text: `${texto}: ${textoLinhas(e.linhas, e.scans)}` }), ehMinha(e) ? el('span', { class: 'lote-voce', text: 'seu envio' }) : null)),
             el('button', { type: 'button', class: 'botao botao-perigo', text: 'Excluir envio', 'data-lote': e.lote, 'aria-label': `Excluir este envio de ${ls.lista}` }));
         })))));
     }
@@ -910,8 +918,8 @@
     else resumo.append('Você fez ', el('b', { text: plural(meus.length, 'envio', 'envios') }), ', com ', el('b', { text: plural(interacoes, 'interação', 'interações') }), `, de ${plural(eventos, 'evento', 'eventos')}.`);
     $('#perfil-lotes').replaceChildren(...meus.map((l) => el('li', {},
       el('span', { class: 'lote-texto' },
-        el('span', { class: 'lista-nome' }, el('b', { text: l.lista || l.arquivo || 'Lista sem nome' }), l.scan ? V.marcaScan() : null),
-        el('span', { text: `${l.arquivo ? `${l.arquivo}: ` : ''}${plural(l.linhas, l.scan ? 'leitura' : 'interação', l.scan ? 'leituras' : 'interações')}` }),
+        el('span', { class: 'lista-nome' }, el('b', { text: l.lista || l.arquivo || 'Lista sem nome' }), marcaDaLista(l.linhas, l.scans)),
+        el('span', { text: `${l.arquivo ? `${l.arquivo}: ` : ''}${textoLinhas(l.linhas, l.scans)}` }),
         el('span', { text: fmtQuando(l.criado_em) })),
       el('button', { type: 'button', class: 'botao botao-perigo', text: 'Excluir', 'data-lote': l.lote, 'aria-label': `Excluir o envio ${l.arquivo || ''}` }))));
   }
@@ -1061,13 +1069,15 @@
   const marcado = (nome) => { const r = document.querySelector(`input[name="${nome}"]:checked`); return r ? r.value : ''; };
   const marca = (nome, valor) => $$(`input[name="${nome}"]`).forEach((r) => { r.checked = r.value === valor; });
   const ROTULO_CURTO = { evento: 'Evento', data: 'Data', empresa: 'Empresa', mu: 'MU', setor: 'Setor', nome: 'Nome', sobrenome: 'Sobrenome', cargo: 'Cargo',
-    grade: 'Grade', email: 'E-mail', interacao: 'Tipo de interação', observacoes: 'Observações' };
+    grade: 'Grade', email: 'E-mail', interacao: 'Tipo de interação', origem: 'Origem', observacoes: 'Observações' };
 
   // Pelo nome do arquivo ou pelas colunas, parece um arquivo de scan de crachá?
   const pareceScan = (nomeArquivo, cabecalho) => {
     const k = R.chave(nomeArquivo);
     if (/\b(scan|scans|scaneados?|escaneados?|cracha|crachas|badge|badges|leituras?)\b/.test(k) || /lead retrieval|leads do estande|leads estande|leads booth|booth leads/.test(k)) return true;
-    return (cabecalho || []).some((c) => /scan|leitura|capturad|leitor|badge|cracha/.test(R.chave(c).replace(/ /g, '')));
+    // Só títulos de coluna contam (textos longos, como a nota "Como usar" do modelo, ficam de fora).
+    return (cabecalho || []).filter((c) => R.limpa(c).length <= 40)
+      .some((c) => /scan|leitura|capturad|leitor|badge|cracha/.test(R.chave(c).replace(/ /g, '')));
   };
   const listaEscolhida = () => (estado.calc ? estado.calc.listas.find((l) => l.lista === $('#lista-existente').value) : null) || null;
   const nomeDoEvento = (texto) => {
@@ -1096,11 +1106,19 @@
     const tipo = marcado('tipo-envio') === 'atualizar' && $('#lista-existente').value ? 'atualizar' : 'nova';
     const lista = tipo === 'atualizar' ? $('#lista-existente').value : (R.limpa($('#nome-lista').value) || nomeBase(envio.nomeArquivo) || 'Lista sem nome');
     const modo = tipo === 'atualizar' && marcado('modo-atualizar') === 'trocar' ? 'trocar' : 'somar';
-    // Ao atualizar uma lista, vale o tipo dela (relacionamento ou scan de crachá).
+    // Ao atualizar uma lista só de scan ou só de relacionamento, vale o tipo dela; numa lista com as duas coisas, vale o que estiver marcado.
     const existente = tipo === 'atualizar' ? listaEscolhida() : null;
     let origem = marcado('origem-envio') === R.ORIGEM_SCAN ? R.ORIGEM_SCAN : R.ORIGEM_PADRAO;
-    if (existente) origem = existente.scan ? R.ORIGEM_SCAN : R.ORIGEM_PADRAO;
+    if (existente && (existente.scan || !existente.scans)) origem = existente.scan ? R.ORIGEM_SCAN : R.ORIGEM_PADRAO;
     return { tipo, lista, modo, origem, ondeScan: origem === R.ORIGEM_SCAN ? ($('#onde-scan').value || R.SCAN_PADRAO) : '' };
+  }
+
+  // O link "Baixe o modelo" leva ao modelo de scan ou ao de relacionamento, conforme o tipo de lista.
+  // O modelo é um só para tudo (relacionamento e scan de crachá na mesma planilha, com a coluna Origem).
+  function mostraModelo(scan) {
+    $('#link-modelo-texto').textContent = scan ? 'Ainda não tem o arquivo?' : 'Ainda não tem a planilha?';
+    $('#link-modelo-a').textContent = scan ? 'Baixe o modelo (o mesmo das outras listas)' : 'Baixe o modelo';
+    $('#link-modelo-a').setAttribute('href', 'modelo-lista-cruzamentos.xlsx');
   }
 
   function mostraTipo() {
@@ -1108,25 +1126,35 @@
     $('#campo-nome-lista').hidden = tipo === 'atualizar';
     $('#campos-atualizar').hidden = tipo !== 'atualizar';
     const existente = tipo === 'atualizar' ? listaEscolhida() : null;
-    $$('input[name="origem-envio"]').forEach((r) => { r.disabled = Boolean(existente); });
-    if (existente) {
-      marca('origem-envio', existente.scan ? R.ORIGEM_SCAN : R.ORIGEM_PADRAO);
-      $('#nota-origem').textContent = existente.scan ? 'Esta lista é de scan de crachá: a atualização entra como scan.' : 'Esta lista é de relacionamento: a atualização entra como relacionamento.';
-      $('#nota-origem').hidden = false;
-    } else if (/^Esta lista é/.test($('#nota-origem').textContent)) $('#nota-origem').hidden = true;
-    $('#campo-onde-scan').hidden = marcado('origem-envio') !== R.ORIGEM_SCAN;
+    // Lista só de um tipo: a atualização segue o tipo dela. Lista com as duas coisas: vale o que estiver marcado.
+    const pura = Boolean(existente) && (existente.scan || !existente.scans);
+    $$('input[name="origem-envio"]').forEach((r) => { r.disabled = pura; });
+    if (pura) marca('origem-envio', existente.scan ? R.ORIGEM_SCAN : R.ORIGEM_PADRAO);
+    const scan = marcado('origem-envio') === R.ORIGEM_SCAN;
+    const tipoTexto = scan ? 'scan de crachá' : 'relacionamento';
+    // Com a coluna Origem, cada linha diz o que é; o tipo marcado vale só para as linhas sem origem.
+    const temColunaOrigem = envio.mapa.origem !== undefined;
+    const notas = [];
+    if (envio.autoScan && !existente) notas.push('Marcamos “Scan de crachá” porque o arquivo parece ser de scan. Se não for, troque acima.');
+    if (existente) notas.push(existente.scan ? 'Esta lista é de scan de crachá.' : (existente.scans ? 'Esta lista tem relacionamento e scan de crachá.' : 'Esta lista é de relacionamento.'));
+    if (temColunaOrigem) notas.push(`A planilha tem a coluna Origem: cada linha entra como ela diz (relacionamento ou scan de crachá). As linhas com a Origem em branco entram como ${tipoTexto}.`);
+    else if (existente) notas.push(`A atualização entra como ${tipoTexto}.`);
+    $('#nota-origem').textContent = notas.join(' ');
+    $('#nota-origem').hidden = !notas.length;
+    $('#campo-onde-scan').hidden = !scan && !temColunaOrigem;
+    mostraModelo(scan);
   }
 
   function abreSubir(opcoes = {}) {
     if (!estado.calc) calcula();
-    Object.assign(envio, { nomeArquivo: '', cabecalho: [], tabela: [], mapa: {}, previa: null, config: null, nomeAuto: true,
+    Object.assign(envio, { nomeArquivo: '', cabecalho: [], tabela: [], mapa: {}, previa: null, config: null, nomeAuto: true, autoScan: false,
       origemPedida: opcoes && opcoes.origem === R.ORIGEM_SCAN ? R.ORIGEM_SCAN : '' });
     marca('origem-envio', envio.origemPedida || R.ORIGEM_PADRAO);
     preencheSelect($('#onde-scan'), R.INTERACOES.filter((t) => t !== 'Convidado').map((t) => [t, t === R.SCAN_PADRAO ? 'No estande (visita ao estande)' : t]), R.SCAN_PADRAO);
     $('#nota-origem').hidden = true;
     $('#dlg-subir-titulo').textContent = envio.origemPedida ? 'Subir scan de crachá' : 'Subir lista de um evento';
-    $('#zona-nota').textContent = envio.origemPedida ? 'Excel ou CSV, do jeito que veio do app de leitura de crachá do evento.' : 'Excel ou CSV. Pode ser o modelo ou a lista do jeito que veio do evento.';
-    $('#link-modelo').hidden = Boolean(envio.origemPedida);
+    $('#zona-nota').textContent = envio.origemPedida ? 'Excel ou CSV: o modelo de scan ou o arquivo do jeito que veio do app de leitura de crachá do evento.' : 'Excel ou CSV. Pode ser o modelo ou a lista do jeito que veio do evento.';
+    mostraModelo(Boolean(envio.origemPedida));
     $('#arquivo').value = '';
     $('#envio-resultado').hidden = true;
     $('#envio-falta-evento').hidden = true;
@@ -1181,7 +1209,8 @@
       }
       const livro = window.XLSX.read(await arquivo.arrayBuffer(), { type: 'array', cellDates: true, dateNF: 'yyyy-mm-dd' });
       const comDados = livro.SheetNames.filter((n) => livro.Sheets[n] && livro.Sheets[n]['!ref']);
-      const nomeAba = comDados.find((n) => R.chave(n) === 'lista') || comDados[0] || livro.SheetNames[0];
+      // Os modelos têm a aba "Lista" (relacionamento) ou "Scan de crachá"; fora deles, vale a primeira aba com dados.
+      const nomeAba = comDados.find((n) => ['lista', 'scan de cracha', 'scan', 'scans'].includes(R.chave(n))) || comDados[0] || livro.SheetNames[0];
       tabela = window.XLSX.utils.sheet_to_json(livro.Sheets[nomeAba], { header: 1, raw: false, dateNF: 'yyyy-mm-dd', defval: '', blankrows: false });
     }
     tabela = (tabela || []).map((linha) => (Array.isArray(linha) ? linha.map((c) => (c === null || c === undefined ? '' : String(c))) : []));
@@ -1194,14 +1223,12 @@
     const base = nomeBase(envio.nomeArquivo);
     $('#nome-lista').value = base;
     envio.nomeAuto = true;
-    $('#nota-origem').hidden = true;
+    envio.autoScan = false;
     if (!envio.origemPedida) {
-      const scan = pareceScan(envio.nomeArquivo, envio.cabecalho);
-      marca('origem-envio', scan ? R.ORIGEM_SCAN : R.ORIGEM_PADRAO);
-      if (scan) {
-        $('#nota-origem').textContent = 'Marcamos “Scan de crachá” porque o arquivo parece ser de scan. Se não for, troque acima.';
-        $('#nota-origem').hidden = false;
-      }
+      // A coluna Origem não conta para achar que é scan: numa lista com as duas coisas, ela é só a coluna que separa.
+      const cabecalhoSemOrigem = envio.cabecalho.filter((_, i) => i !== envio.mapa.origem);
+      envio.autoScan = pareceScan(envio.nomeArquivo, cabecalhoSemOrigem);
+      marca('origem-envio', envio.autoScan ? R.ORIGEM_SCAN : R.ORIGEM_PADRAO);
     }
     const mesma = estado.calc.listas.find((l) => R.chave(l.lista) === R.chave(base));
     if (mesma) { marca('tipo-envio', 'atualizar'); $('#lista-existente').value = mesma.lista; }
@@ -1226,6 +1253,7 @@
       sel.addEventListener('change', () => {
         if (sel.value === '') delete envio.mapa[campo.id];
         else envio.mapa[campo.id] = Number(sel.value);
+        if (campo.id === 'origem') mostraTipo();
         atualizaPrevia();
       });
       return el('label', { class: 'campo' }, campo.id === 'empresa' ? `${campo.rotulo} (obrigatório)` : campo.rotulo, sel);
@@ -1306,12 +1334,20 @@
       : 'A planilha não tem a data de todos os eventos. Sem data, a interação entra no ano escolhido; se souber o dia, escolha a data.';
 
     const blocos = [];
-    const scan = config.origem === R.ORIGEM_SCAN;
+    // O que vai entrar: só scan, só relacionamento ou as duas coisas na mesma lista (coluna Origem).
+    const nScan = p.linhas.filter(R.ehScan).length;
+    const nRel = n - nScan;
+    const scan = n ? nRel === 0 : config.origem === R.ORIGEM_SCAN;
+    const misto = nScan > 0 && nRel > 0;
     const [umItem, variosItens] = scan ? ['leitura', 'leituras'] : ['interação', 'interações'];
     if (n) {
       const pessoas = new Set(p.linhas.filter((l) => l.nome).map((l) => `${l.empresa}|${R.chave(l.nome)}`)).size;
       const empresas = new Set(p.linhas.map((l) => l.empresa)).size;
-      if (scan) {
+      if (misto) {
+        blocos.push(el('p', { class: 'resumo-grande' }, V.icone('participou'),
+          el('span', { text: `${plural(nRel, 'interação de relacionamento', 'interações de relacionamento')} e ${plural(nScan, 'leitura de scan de crachá', 'leituras de scan de crachá')} vão entrar no mapa` })));
+        blocos.push(el('p', { class: 'nota', text: `São ${plural(pessoas, 'pessoa', 'pessoas')} de ${plural(empresas, 'empresa', 'empresas')}. A coluna Origem diz o que é cada linha; as de scan aparecem também na aba Scan de crachá.` }));
+      } else if (scan) {
         blocos.push(el('p', { class: 'resumo-grande' }, V.icone('cracha'),
           el('span', { text: `${plural(pessoas, 'pessoa escaneada', 'pessoas escaneadas')} de ${plural(empresas, 'empresa', 'empresas')} vão entrar no mapa` })));
         blocos.push(el('p', { class: 'nota', text: `${plural(n, 'leitura', 'leituras')}: cada pessoa conta uma vez por dia em cada lugar (estande, palestra…). Elas aparecem na aba Scan de crachá e no mapa, marcadas como scan.` }));
@@ -1329,7 +1365,12 @@
       blocos.push(el('p', { class: 'nota nota-forte', text: textoLista }));
       blocos.push(el('p', { class: 'nota', text: `${new Set(p.eventos.map((e) => e.evento)).size === 1 ? 'Evento' : 'Eventos'}: ${textoEventos(p.eventos)}.` }));
       for (const aviso of datasForaDoEvento(p.eventos)) blocos.push(el('p', { class: 'nota nota-alerta', text: aviso }));
-      blocos.push(el('p', { class: 'nota', text: `${scan ? 'Onde foram escaneadas' : 'Tipos de interação'}: ${contagemTexto(p.linhas.map((l) => l.interacao))}.` }));
+      if (misto) {
+        blocos.push(el('p', { class: 'nota', text: `Tipos de interação (relacionamento): ${contagemTexto(p.linhas.filter((l) => !R.ehScan(l)).map((l) => l.interacao))}.` }));
+        blocos.push(el('p', { class: 'nota', text: `Onde foram escaneadas (scan de crachá): ${contagemTexto(p.linhas.filter(R.ehScan).map((l) => l.interacao))}.` }));
+      } else {
+        blocos.push(el('p', { class: 'nota', text: `${scan ? 'Onde foram escaneadas' : 'Tipos de interação'}: ${contagemTexto(p.linhas.map((l) => l.interacao))}.` }));
+      }
       if (p.linhas.some((l) => l.mu)) blocos.push(el('p', { class: 'nota', text: `MU: ${contagemTexto(p.linhas.map((l) => l.mu))}.` }));
       blocos.push(el('p', { class: 'nota', text: `Grade: ${contagemTexto(p.linhas.map((l) => l.grade))}.` }));
       for (const x of p.primeirasDoAno) {
@@ -1340,14 +1381,16 @@
       if (envio.mapa.empresa === undefined && envio.mapa.email === undefined) motivo = 'Não achamos a coluna com o nome da empresa. Abra “Ajustar colunas” e escolha qual é.';
       else if (ig.semEvento || ig.semData) motivo = 'Falta dizer de qual evento é esta lista (logo acima).';
       else if (ig.jaExistiam) motivo = `Nada de novo: todas as ${variosItens} desta planilha já estão no mapa.`;
+      else if (ig.exemplo && !ig.semEmpresa && !ig.capgemini && !ig.repetidas) motivo = `A planilha só tem ${ig.exemplo === 1 ? 'a linha de exemplo' : 'as linhas de exemplo'}. Preencha as suas linhas embaixo dos exemplos e suba de novo.`;
       blocos.push(el('p', { class: 'resumo-grande nada' }, V.icone(scan ? 'cracha' : 'participou'), el('span', { text: motivo })));
     }
     const lidas = R.CAMPOS.filter((c) => envio.mapa[c.id] !== undefined).map((c) => ROTULO_CURTO[c.id] || c.rotulo);
     blocos.push(el('p', { class: 'nota', text: `Colunas lidas da planilha: ${lidas.join(', ') || 'nenhuma'}.` }));
     const fora = [
       [ig.jaExistiam, `${umItem} já estava no mapa`, `${variosItens} já estavam no mapa`],
-      scan ? [ig.repetidas + ig.leiturasRepetidas, 'leitura repetida (mesma pessoa, no mesmo dia e lugar)', 'leituras repetidas (mesma pessoa, no mesmo dia e lugar)']
-        : [ig.repetidas, 'linha exatamente igual a outra', 'linhas exatamente iguais a outras'],
+      ...(scan ? [[ig.repetidas + ig.leiturasRepetidas, 'leitura repetida (mesma pessoa, no mesmo dia e lugar)', 'leituras repetidas (mesma pessoa, no mesmo dia e lugar)']]
+        : [[ig.repetidas, 'linha exatamente igual a outra', 'linhas exatamente iguais a outras'],
+          [ig.leiturasRepetidas, 'leitura de scan repetida (mesma pessoa, no mesmo dia e lugar)', 'leituras de scan repetidas (mesma pessoa, no mesmo dia e lugar)']]),
       [ig.capgemini, 'pessoa da própria Capgemini', 'pessoas da própria Capgemini'],
       [ig.semEmpresa, 'linha sem empresa (vazia, “Não informado”, “Estudante”…)', 'linhas sem empresa (vazia, “Não informado”, “Estudante”…)'],
       [ig.exemplo, 'linha de exemplo do modelo', 'linhas de exemplo do modelo'],
@@ -1356,7 +1399,7 @@
     $('#envio-resumo').replaceChildren(...blocos);
     $('#envio-amostra').replaceChildren(...p.linhas.slice(0, 5).map((l) => el('li', {},
       el('b', { text: l.empresa }),
-      el('span', { text: [l.nome, l.cargo, l.interacao].filter(Boolean).join(', ') || 'Pessoa não informada' }))));
+      el('span', { text: [l.nome, l.cargo, l.interacao, misto && R.ehScan(l) ? 'scan de crachá' : ''].filter(Boolean).join(', ') || 'Pessoa não informada' }))));
     const botao = $('#botao-enviar');
     botao.disabled = n === 0;
     botao.textContent = n ? `Colocar no mapa (${fmtN(n)})` : 'Colocar no mapa';
@@ -1370,8 +1413,10 @@
     const botao = $('#botao-enviar');
     const erro = $('#envio-erro');
     erro.hidden = true;
-    const scan = config.origem === R.ORIGEM_SCAN;
-    if (scan && estado.semOrigem) {
+    // Linha de scan só pode ser gravada se o banco já tiver a coluna "origem" (senão viraria relacionamento sem ninguém perceber).
+    const nScan = p.linhas.filter(R.ehScan).length;
+    const scan = nScan === p.linhas.length;
+    if (nScan && estado.semOrigem) {
       erro.textContent = 'Para subir scan de crachá falta 1 passo: no Supabase, abra o SQL Editor, cole o arquivo banco.sql novo e clique em Run. Depois aperte Ctrl + F5 aqui e suba de novo.';
       erro.hidden = false;
       return;
@@ -1416,11 +1461,13 @@
       estado.evento = p.eventos.length === 1 ? p.eventos[0].evento : '';
       estado.empresa = '';
       estado.pessoa = '';
-      let texto = `Pronto: ${plural(enviados, 'interação entrou', 'interações entraram')} no mapa e o envio ficou salvo no seu perfil.`;
+      // Lista com as duas coisas: diz quantas linhas de cada.
+      const partes = nScan ? ` (${plural(enviados - nScan, 'interação de relacionamento', 'interações de relacionamento')} e ${plural(nScan, 'leitura de scan de crachá', 'leituras de scan de crachá')})` : '';
+      let texto = `Pronto: ${plural(enviados, 'interação entrou', 'interações entraram')} no mapa${partes} e o envio ficou salvo no seu perfil.`;
       if (config.tipo === 'atualizar') {
         texto = config.modo === 'trocar'
-          ? `Pronto: a lista ${config.lista} foi trocada pela versão nova (${plural(enviados, 'interação', 'interações')}).`
-          : `Pronto: ${plural(enviados, 'interação nova entrou', 'interações novas entraram')} na lista ${config.lista}.`;
+          ? `Pronto: a lista ${config.lista} foi trocada pela versão nova (${plural(enviados, 'interação', 'interações')})${partes ? `, com ${plural(nScan, 'leitura', 'leituras')} de scan de crachá` : ''}.`
+          : `Pronto: ${plural(enviados, 'interação nova entrou', 'interações novas entraram')} na lista ${config.lista}${partes}.`;
       }
       avisa(`${texto} Quem está com o site aberto já está vendo.`);
       await recarregar();
@@ -1808,7 +1855,7 @@
     $('#data-padrao').addEventListener('change', atualizaPrevia);
     $('#ano-padrao').addEventListener('change', atualizaPrevia);
     $$('input[name="tipo-envio"], input[name="modo-atualizar"]').forEach((r) => r.addEventListener('change', () => { mostraTipo(); atualizaPrevia(); }));
-    $$('input[name="origem-envio"]').forEach((r) => r.addEventListener('change', () => { $('#nota-origem').hidden = true; mostraTipo(); atualizaPrevia(); }));
+    $$('input[name="origem-envio"]').forEach((r) => r.addEventListener('change', () => { envio.autoScan = false; mostraTipo(); atualizaPrevia(); }));
     $('#onde-scan').addEventListener('change', atualizaPrevia);
     $('#lista-existente').addEventListener('change', () => { mostraTipo(); atualizaPrevia(); });
     $('#nome-lista').addEventListener('input', () => { envio.nomeAuto = false; atualizaPrevia(); });

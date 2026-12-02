@@ -451,3 +451,4 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .cz-tabela-scan td:first-child { min-width: 10rem; }
 .cz-tabela-scan td:nth-child(4) { min-width: 9rem; }
 .nota-alerta { color: var(--alerta); font-weight: 500; }
+.scan-botoes { display: flex; flex-wrap: wrap; gap: 10px; }

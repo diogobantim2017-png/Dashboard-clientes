@@ -2,14 +2,14 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="versao-site" content="9">
+  <meta name="versao-site" content="11">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mapa de cruzamentos: clientes × eventos</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2300112C'/%3E%3Ccircle cx='22' cy='24' r='7' fill='%2300AEEF'/%3E%3Ccircle cx='42' cy='24' r='4' fill='%230070AD'/%3E%3Ccircle cx='22' cy='42' r='4' fill='%230070AD'/%3E%3Ccircle cx='42' cy='42' r='8' fill='%2300AEEF'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="estilo.css?v=9">
+  <link rel="stylesheet" href="estilo.css?v=11">
 </head>
 <body>
   <div id="tela-carregando" class="tela tela-centro"><p class="nota">Abrindo o mapa de cruzamentos…</p></div>
@@ -201,13 +201,16 @@
               <h2>Scan de crachá</h2>
               <p class="nota">Quem teve o crachá lido no nosso estande ou nas ativações dos eventos. Os filtros de ano e MU lá em cima também valem aqui.</p>
             </div>
-            <button id="botao-subir-scan" type="button" class="botao botao-principal"><span data-icone="subir"></span>Subir scan de crachá</button>
+            <div class="scan-botoes">
+              <a id="botao-modelo-scan" class="botao botao-secundario" href="modelo-lista-cruzamentos.xlsx" download title="O mesmo modelo das outras listas: na coluna Origem, escolha Scan de crachá"><span data-icone="baixar"></span>Baixar modelo de planilha</a>
+              <button id="botao-subir-scan" type="button" class="botao botao-principal"><span data-icone="subir"></span>Subir scan de crachá</button>
+            </div>
           </div>
 
           <div id="scan-vazio" class="cartao vazio" hidden>
             <h3>Ainda não tem scan de crachá no mapa</h3>
             <ol class="passos-vazio">
-              <li><span class="passo-icone" data-icone="cracha"></span><b>Depois do evento</b><span>peça à organização o arquivo com os crachás lidos no estande (Excel ou CSV), do jeito que vier.</span></li>
+              <li><span class="passo-icone" data-icone="cracha"></span><b>Depois do evento</b><span>peça à organização o arquivo com os crachás lidos no estande (Excel ou CSV), do jeito que vier. Anotou à mão ou quer tudo numa lista só? Use o modelo de planilha, com a coluna Origem = Scan de crachá.</span></li>
               <li><span class="passo-icone" data-icone="subir"></span><b>Suba o arquivo</b><span>clique em “Subir scan de crachá”, escolha o arquivo e diga de qual evento é.</span></li>
               <li><span class="passo-icone" data-icone="pessoas"></span><b>Pronto</b><span>as pessoas aparecem aqui e no mapa, marcadas como scan, junto com o que já se sabe delas.</span></li>
             </ol>
@@ -277,7 +280,7 @@
         <span class="nota" id="zona-nota">Excel ou CSV. Pode ser o modelo ou a lista do jeito que veio do evento.</span>
         <input id="arquivo" type="file" accept=".xlsx,.xls,.csv,.txt">
       </label>
-      <p class="nota" id="link-modelo">Ainda não tem a planilha? <a href="modelo-lista-cruzamentos.xlsx" download>Baixe o modelo</a>.</p>
+      <p class="nota" id="link-modelo"><span id="link-modelo-texto">Ainda não tem a planilha?</span> <a id="link-modelo-a" href="modelo-lista-cruzamentos.xlsx" download>Baixe o modelo</a>.</p>
 
       <div id="envio-resultado" class="envio-resultado" hidden>
         <p id="envio-arquivo" class="nota"></p>
@@ -285,7 +288,7 @@
           <p><b>Que tipo de lista é esta?</b></p>
           <label class="opcao"><input type="radio" name="origem-envio" value="relacionamento" checked> Relacionamento: convidados, almoço, reunião, coquetel…</label>
           <label class="opcao"><input type="radio" name="origem-envio" value="scan"> Scan de crachá: quem teve o crachá lido no estande ou numa ativação</label>
-          <label class="campo" id="campo-onde-scan" hidden>Onde os crachás foram lidos? <select id="onde-scan"></select></label>
+          <label class="campo" id="campo-onde-scan" hidden>Onde os crachás foram lidos? (vale para as linhas de scan sem essa informação) <select id="onde-scan"></select></label>
           <p id="nota-origem" class="nota" hidden></p>
         </div>
         <div class="caixa-lista">
@@ -392,9 +395,9 @@
   <script src="supabase.js"></script>
   <script async src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="regras.js?v=9"></script>
-  <script src="visual.js?v=9"></script>
-  <script src="planilha.js?v=9"></script>
-  <script src="app.js?v=9"></script>
+  <script src="regras.js?v=11"></script>
+  <script src="visual.js?v=11"></script>
+  <script src="planilha.js?v=11"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>

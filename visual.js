@@ -86,6 +86,7 @@
     lista: ['M8 6h13', 'M8 12h13', 'M8 18h13', 'M3 6h.01', 'M3 12h.01', 'M3 18h.01'],
     fechar: ['M18 6L6 18', 'M6 6l12 12'],
     grade: ['M4 20V10', 'M10 20V4', 'M16 20v-7', 'M22 20H2'],
+    baixar: ['M12 4v12', 'M7 11l5 5 5-5', 'M4 20h16'],
     cracha: ['M5 6h14v15H5z', 'M9 6V3h6v3', 'M12 10.5a2 2 0 1 1 0 4a2 2 0 0 1 0-4z', 'M8.5 18.5c.6-1.4 1.9-2 3.5-2s2.9.6 3.5 2'],
   };
   const icone = (nome, classe = 'cz-icone') => {
@@ -588,7 +589,7 @@
   }
 
   return {
-    VERSAO: '9', MESES, fmtN, fmtData, fmtDataCurta, fmtPeriodo, fmtDias, plural, porNome, juntaE, el, icone, marcaScan,
+    VERSAO: '11', MESES, fmtN, fmtData, fmtDataCurta, fmtPeriodo, fmtDias, plural, porNome, juntaE, el, icone, marcaScan,
     desenhaChips, desenhaSetores, desenhaLinhaDoTempo, desenhaGrades, desenhaTabelaGrades, desenhaListaPessoas, desenhaAlternador, desenhaEmpresas, desenhaPessoas, desenhaDetalhe, desenhaDetalhePessoa,
     desenhaCartoesNumero, desenhaEventosScan, desenhaTabelaScanPessoas, desenhaTabelaScanEmpresas, desenhaFiltrosAtivos,
   };

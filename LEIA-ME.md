@@ -4,12 +4,12 @@ Site onde o time sobe as listas de cada evento e vê, ao vivo, quais clientes en
 
 Este pacote já está ligado ao seu projeto do Supabase (o config.js está preenchido).
 
-**O site já está no ar? Para receber o scan de crachá (versão 9), são só 2 passos:**
+**O site já está no ar? Para esta atualização (scan de crachá, também na mesma planilha das outras listas):**
 
-1. **Supabase:** entre no projeto, clique em **SQL Editor**, cole tudo do arquivo **banco.sql** e clique em **Run**. Tem que aparecer “Success”. Ele só acrescenta uma coluna nova e não apaga nada.
+1. **Supabase (só se ainda não fez):** se você ainda não rodou o banco.sql da versão do scan de crachá, entre no projeto, clique em **SQL Editor**, cole tudo do arquivo **banco.sql** e clique em **Run**. Tem que aparecer “Success”. Ele só acrescenta uma coluna nova e não apaga nada. Se já rodou, pule este passo.
 2. **GitHub:** clique em **Add file** → **Upload files**, arraste todos os arquivos do zip e clique em **Commit changes**. Espere 1 ou 2 minutos e aperte **Ctrl + F5** no site.
 
-Se você fizer só o passo 2, o site funciona normal e mostra um aviso amarelo lembrando do passo 1.
+Se o passo 1 estiver faltando, o site funciona normal e mostra um aviso amarelo lembrando dele.
 
 Para colocar no ar pela primeira vez são quatro partes. Faça uma de cada vez, na ordem.
 
@@ -80,7 +80,8 @@ Para colocar no ar pela primeira vez são quatro partes. Faça uma de cada vez, 
 - **Compilado do ano:** suba o mesmo arquivo e escolha “Uma atualização de uma lista que já está no mapa”. “Somar só o que é novo” acrescenta o que faltava; “Trocar a lista inteira” substitui a versão anterior (use quando corrigiu nomes ou tirou linhas). Em **Gerenciar listas** dá para ver cada envio, quando e por quem.
 - **MU e grade:** se a planilha tiver as colunas MU e Grade, o site filtra por MU e mostra quantas pessoas há em cada grade. Sem a coluna Grade, ele descobre pelo cargo (vale também para listas que já estavam no mapa).
 - **Aba “Grades por empresa”:** uma tabela com todas as empresas nas linhas e as grades nas colunas. Clique num número para ver quem são as pessoas; clique no nome da empresa ou da pessoa para ver a história. O botão “Baixar esta tabela (Excel)” gera a planilha para acompanhar. Dá para mandar o link direto desta aba: é o endereço do site com #grades no final.
-- **Aba “Scan de crachá”:** para os leads que vieram do scan de crachá (todo mundo que passou no estande ou numa ativação). Clique em **Subir scan de crachá**, escolha o arquivo do jeito que veio do app de leitura do evento e diga de qual evento é. A mesma pessoa lida mais de uma vez no mesmo dia e no mesmo lugar conta uma vez; em dias diferentes, ou no estande e numa palestra, conta separado. A aba mostra quantas pessoas foram escaneadas, por evento e por dia, onde, as grades e quem também está nas listas de relacionamento (convite, almoço, reunião). O link direto é o endereço do site com #scan no final.
+- **Aba “Scan de crachá”:** para os leads que vieram do scan de crachá (todo mundo que passou no estande ou numa ativação). Clique em **Subir scan de crachá**, escolha o arquivo do jeito que veio do app de leitura do evento e diga de qual evento é. Se os crachás foram anotados à mão, ou se vocês quiserem tudo numa planilha só, use o modelo de planilha (botão **Baixar modelo de planilha**, na mesma aba). A mesma pessoa lida mais de uma vez no mesmo dia e no mesmo lugar conta uma vez; em dias diferentes, ou no estande e numa palestra, conta separado. A aba mostra quantas pessoas foram escaneadas, por evento e por dia, onde, as grades e quem também está nas listas de relacionamento (convite, almoço, reunião). O link direto é o endereço do site com #scan no final.
+- **Scan e relacionamento na mesma planilha:** a planilha (e o compilado do ano) pode ter as duas coisas juntas. Na coluna **Origem**, escolha “Scan de crachá” ou “Relacionamento”; em branco, entra como relacionamento. Para o scan, a data é o dia em que o crachá foi lido e o Tipo de interação é onde foi lido (em branco, conta como estande). Antes de enviar, o site mostra quantas linhas de cada tipo vão entrar.
 - **Scan no mapa:** as pessoas escaneadas também aparecem no mapa, marcadas como “Scan de crachá”, junto com o resto da história delas. O filtro **Origem** (Tudo, Relacionamento ou Scan de crachá) aparece no mapa e na aba de grades quando já tem scan.
 - **Anos:** sem a data, a interação entra no ano escolhido. Quando houver mais de um ano, aparece o filtro de ano, e cada empresa ou pessoa mostra se também interagiu em outro ano.
 - **Errou a lista?** Clique em **Gerenciar listas** e em **Excluir** na lista errada.
@@ -103,4 +104,4 @@ Para colocar no ar pela primeira vez são quatro partes. Faça uma de cada vez, 
 | config.js | onde ficam a Project URL e a chave publishable |
 | supabase.js | peça pronta que conecta o site ao Supabase (não mexa) |
 | banco.sql | cria as tabelas no Supabase (Parte 1) |
-| modelo-lista-cruzamentos.xlsx | modelo de planilha para o time preencher |
+| modelo-lista-cruzamentos.xlsx | modelo de planilha para o time preencher (relacionamento e scan de crachá, com a coluna Origem) |

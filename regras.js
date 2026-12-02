@@ -10,7 +10,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const VERSAO = '9';
+  const VERSAO = '11';
   const SEM_SETOR = 'Sem setor';
   const SETORES = ['Bancos', 'Seguros', 'Varejo', 'Telecom', 'Saúde', 'Energia', 'Indústria', 'Governo', 'Tecnologia', 'Serviços', 'Outro'];
   const INTERACOES = ['Visita ao estande', 'Reunião agendada', 'Palestra ou painel', 'Sala VIP', 'Almoço', 'Jantar', 'Café da manhã', 'Coquetel', 'Happy hour', 'Workshop', 'Convidado'];
@@ -23,6 +23,17 @@
   const ROTULO_ORIGEM = { relacionamento: 'Relacionamento', scan: 'Scan de crachá' };
   const SCAN_PADRAO = 'Visita ao estande';
   const ehScan = (l) => Boolean(l) && l.origem === ORIGEM_SCAN;
+  // Coluna "Origem" de cada linha: "Scan de crachá" (ou Sim, numa coluna "Scan de crachá?") vira scan; "Relacionamento" (ou Não) vira relacionamento.
+  // O que não der para entender fica vazio, e a linha entra com o tipo escolhido na hora de subir.
+  const normalizaOrigem = (valor) => {
+    const k = chave(valor);
+    if (!k) return '';
+    if (/\b(scan|scans|scanner|escaneado|escaneada|escaneamento|cracha|crachas|badge|badges|leitura|leituras|lead retrieval)\b/.test(k)) return ORIGEM_SCAN;
+    if (['sim', 's', 'x', 'yes', 'y', 'true', 'verdadeiro', '1'].includes(k)) return ORIGEM_SCAN;
+    if (/\b(relacionamento|convite|convites|convidado|convidados|convidada|hospitalidade|lista|listas|inscricao|inscritos|check in|checkin)\b/.test(k)) return ORIGEM_PADRAO;
+    if (['nao', 'n', 'no', 'false', 'falso', '0'].includes(k)) return ORIGEM_PADRAO;
+    return '';
+  };
 
   /* ---------- Texto ---------- */
 
@@ -310,6 +321,8 @@
     { id: 'interacao', rotulo: 'Tipo de interação (almoço, coquetel…)', sinonimos: ['tipodeinteracao', 'interacao', 'tipodecontato', 'tipodeparticipacao',
       'touchpoint', 'interaction', 'acao', 'tipodeacao', 'atividade', 'tipodeatividade', 'formato', 'momento', 'ativacao', 'experiencia',
       'pontodeleitura', 'pontodescan', 'pontodecaptura', 'localdaleitura', 'localdoscan', 'localdacaptura', 'estacaodeleitura', 'scanpoint', 'scanlocation', 'tipo'] },
+    { id: 'origem', rotulo: 'Origem (relacionamento ou scan de crachá)', sinonimos: ['origem', 'origemdalinha', 'origemdocontato', 'origemdolead', 'origemdainteracao',
+      'fontedolead', 'leadsource', 'comochegou', 'scandecracha', 'veiodoscan', 'veiodoscandecracha', 'escaneado', 'escaneada', 'fonte', 'source'] },
     { id: 'observacoes', rotulo: 'Observações', sinonimos: ['observacoes', 'observacao', 'obs', 'notas', 'notes', 'comentarios', 'comentario', 'comments',
       'anotacoes', 'anotacao', 'leadnotes', 'notasdolead', 'interesse', 'interesses', 'classificacao', 'temperatura', 'qualificacao'] },
   ];
@@ -453,14 +466,14 @@
     const anoPadrao = /^\d{4}$/.test(String(contexto.anoPadrao || '').trim()) ? String(contexto.anoPadrao).trim() : '';
     const dataPadrao = dataISO(contexto.dataPadrao) || (anoPadrao ? `${anoPadrao}-01-01` : '');
     const lista = limpa(contexto.lista);
-    const scan = contexto.origem === ORIGEM_SCAN;
-    const origem = scan ? ORIGEM_SCAN : ORIGEM_PADRAO;
-    const interacaoPadrao = limpa(contexto.interacaoPadrao) || (scan ? SCAN_PADRAO : '');
+    // Tipo da lista escolhido na hora de subir; a coluna "Origem" de cada linha, se existir, vale mais.
+    const origemPadrao = contexto.origem === ORIGEM_SCAN ? ORIGEM_SCAN : ORIGEM_PADRAO;
+    const lugarScan = limpa(contexto.interacaoPadrao) || SCAN_PADRAO;
     // No scan, só vale o que for um lugar conhecido (estande, palestra…); o resto (ex.: "Congressista") vira o lugar escolhido.
-    const tipoDaLinha = (bruto) => {
-      const tipo = normalizaInteracao(bruto || interacaoPadrao);
-      if (!scan || INTERACOES.includes(tipo)) return tipo;
-      return normalizaInteracao(interacaoPadrao);
+    const tipoDaLinha = (bruto, scanLinha) => {
+      if (!scanLinha) return normalizaInteracao(bruto);
+      const tipo = normalizaInteracao(bruto || lugarScan);
+      return INTERACOES.includes(tipo) ? tipo : normalizaInteracao(lugarScan);
     };
 
     const eventosConhecidos = new Map();
@@ -534,6 +547,7 @@
       if (assinaturas.has(assinatura)) { ignoradas.repetidas += 1; continue; }
       assinaturas.add(assinatura);
       const obs = texto(linha, 'observacoes');
+      const origemLinha = normalizaOrigem(texto(linha, 'origem')) || origemPadrao;
       let empresaBruta = texto(linha, 'empresa');
       if (ehLinhaExemplo(empresaBruta, obs)) { ignoradas.exemplo += 1; continue; }
       const dom = dominioCorporativo(texto(linha, 'email'));
@@ -571,10 +585,10 @@
         nome: nome || null,
         cargo: cargo || null,
         grade: normalizaGrade(texto(linha, 'grade'), cargo),
-        interacao: tipoDaLinha(texto(linha, 'interacao')),
+        interacao: tipoDaLinha(texto(linha, 'interacao'), origemLinha === ORIGEM_SCAN),
         observacoes: obs ? obs.slice(0, 500) : null,
         lista: lista || null,
-        origem,
+        origem: origemLinha,
       });
     }
 
@@ -603,17 +617,14 @@
     }
 
     // No scan de crachá, a mesma pessoa lida de novo no mesmo dia e no mesmo lugar não conta outra vez.
-    let unicas = brutas;
-    if (scan) {
-      const vistas = new Set();
-      unicas = brutas.filter((l) => {
-        if (!limpa(l.nome)) return true;
-        const k = chaveLeitura(l);
-        if (vistas.has(k)) { ignoradas.leiturasRepetidas += 1; return false; }
-        vistas.add(k);
-        return true;
-      });
-    }
+    const vistas = new Set();
+    const unicas = brutas.filter((l) => {
+      if (!ehScan(l) || !limpa(l.nome)) return true;
+      const k = chaveLeitura(l);
+      if (vistas.has(k)) { ignoradas.leiturasRepetidas += 1; return false; }
+      vistas.add(k);
+      return true;
+    });
 
     // 3ª passada: o que já está no mapa não entra de novo (conta quantas vezes cada interação já existe).
     const restantes = new Map(contagemExistente);
@@ -622,7 +633,7 @@
       const kc = chaveEmpresa(l.empresa);
       const conhecida = empresasConhecidas.get(kc);
       const pronta = { ...l, setor: setorFinal.get(kc) || SEM_SETOR, mu: l.mu || muInformado.get(kc) || (conhecida && conhecida.mu) || null };
-      if (scan && limpa(pronta.nome)) {
+      if (ehScan(pronta) && limpa(pronta.nome)) {
         if (leiturasExistentes.has(chaveLeitura(pronta))) { ignoradas.jaExistiam += 1; continue; }
         linhas.push(pronta);
         continue;
@@ -1006,7 +1017,7 @@
     }
     return [...m.values()].map((g) => {
       const envios = [...g.envios.values()].sort((a, b) => String(b.criado_em).localeCompare(String(a.criado_em)));
-      return { lista: g.lista, linhas: g.linhas, eventos: [...g.eventos], envios, atualizada_em: envios.length ? envios[0].criado_em : '', scan: g.scans > 0 && g.scans * 2 >= g.linhas };
+      return { lista: g.lista, linhas: g.linhas, eventos: [...g.eventos], envios, atualizada_em: envios.length ? envios[0].criado_em : '', scan: g.scans > 0 && g.scans === g.linhas, scans: g.scans };
     }).sort((a, b) => String(b.atualizada_em).localeCompare(String(a.atualizada_em)) || a.lista.localeCompare(b.lista, 'pt-BR'));
   };
 
@@ -1017,13 +1028,13 @@
       if (!m.has(l.lote)) {
         m.set(l.lote, {
           lote: l.lote, lista: nomeDaLista(l), arquivo: l.arquivo || '', enviado_por: l.enviado_por || '', enviado_por_nome: l.enviado_por_nome || '',
-          enviado_por_id: l.enviado_por_id || '', criado_em: l.criado_em || '', linhas: 0, eventos: new Set(), scan: false,
+          enviado_por_id: l.enviado_por_id || '', criado_em: l.criado_em || '', linhas: 0, eventos: new Set(), scan: false, scans: 0,
         });
       }
       const g = m.get(l.lote);
       g.linhas += 1;
       g.eventos.add(l.evento);
-      if (ehScan(l)) g.scan = true;
+      if (ehScan(l)) { g.scan = true; g.scans += 1; }
       if (l.criado_em && l.criado_em < g.criado_em) g.criado_em = l.criado_em;
     }
     return [...m.values()].map((g) => ({ ...g, eventos: [...g.eventos] })).sort((a, b) => String(b.criado_em).localeCompare(String(a.criado_em)));
@@ -1031,7 +1042,7 @@
 
   return {
     VERSAO, SEM_SETOR, SEM_MU, SEM_GRADE, SETORES, INTERACOES, INTERACAO_PADRAO, ORDEM_GRADES, CAMPOS,
-    ORIGEM_PADRAO, ORIGEM_SCAN, ROTULO_ORIGEM, SCAN_PADRAO, ALTA_GESTAO, ehScan, naoEEmpresa, chaveLeitura, chaveNomeSolto, porScan,
+    ORIGEM_PADRAO, ORIGEM_SCAN, ROTULO_ORIGEM, SCAN_PADRAO, ALTA_GESTAO, ehScan, normalizaOrigem, naoEEmpresa, chaveLeitura, chaveNomeSolto, porScan,
     inferirGrade, normalizaGrade, normalizaMU, posicaoGrade, gradeDaLinha, gradesPorEmpresa, anoDe, semDia, nomeDaLista, porGrade, listas,
     semAcento, limpa, chave, capitaliza, tiraSufixos, empresaExibicao, chaveEmpresa, ehCapgemini,
     dominio, dominioCorporativo, empresaDoDominio, normalizaSetor, inferirSetor, normalizaInteracao, dataISO,
