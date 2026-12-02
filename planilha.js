@@ -9,7 +9,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const VERSAO = '11';
+  const VERSAO = '12';
 
   // Colunas na ordem da planilha. É também a ordem usada ao colar do Excel sem a linha de títulos.
   // O que mais se digita fica à esquerda; MU, setor e grade costumam vir preenchidos sozinhos.

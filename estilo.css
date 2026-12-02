@@ -420,7 +420,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .cz-marca-scan svg { width: 14px; height: 14px; }
 .lista-nome { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .pl-origem .cz-marca-scan { display: inline-flex; margin-bottom: 3px; }
-#painel[data-aba="scan"] > .numeros, #painel[data-aba="scan"] #linha-origem { display: none; }
+#painel[data-aba="scan"] > .numeros { display: none; }
 #conteudo-scan { gap: 18px; }
 #scan-conteudo { gap: 30px; }
 .scan-topo { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
@@ -452,3 +452,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .cz-tabela-scan td:nth-child(4) { min-width: 9rem; }
 .nota-alerta { color: var(--alerta); font-weight: 500; }
 .scan-botoes { display: flex; flex-wrap: wrap; gap: 10px; }
+.envio-botoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.botao-pequeno { min-height: 34px; padding: 4px 12px; font-size: 0.85rem; }
+#planilha-origem { font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--borda); background: var(--painel); color: var(--texto); }
+/* Gerenciar listas no celular: os botões descem para baixo do texto em vez de passar da borda */
+.lista-bloco, .envios, .envios li, .lista-topo { min-width: 0; }
+@media (max-width: 600px) {
+  .lista-topo, .envios li { flex-wrap: wrap; align-items: flex-start; }
+  .lista-topo .lote-texto, .envios li .lote-texto { flex: 1 1 100%; }
+  .envio-botoes { justify-content: flex-start; width: 100%; }
+}

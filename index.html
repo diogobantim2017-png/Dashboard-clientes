@@ -2,14 +2,14 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="versao-site" content="11">
+  <meta name="versao-site" content="12">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mapa de cruzamentos: clientes × eventos</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2300112C'/%3E%3Ccircle cx='22' cy='24' r='7' fill='%2300AEEF'/%3E%3Ccircle cx='42' cy='24' r='4' fill='%230070AD'/%3E%3Ccircle cx='22' cy='42' r='4' fill='%230070AD'/%3E%3Ccircle cx='42' cy='42' r='8' fill='%2300AEEF'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="estilo.css?v=11">
+  <link rel="stylesheet" href="estilo.css?v=12">
 </head>
 <body>
   <div id="tela-carregando" class="tela tela-centro"><p class="nota">Abrindo o mapa de cruzamentos…</p></div>
@@ -102,7 +102,6 @@
         </div>
 
         <section class="filtros-globais" id="filtros-globais" aria-label="Filtros do mapa">
-          <div class="filtro-linha" id="linha-origem" hidden><span class="filtro-rotulo">Origem</span><div id="chips-origem" class="filtros-setor"></div></div>
           <div class="filtro-linha" id="linha-ano" hidden><span class="filtro-rotulo">Ano</span><div id="chips-ano" class="filtros-setor"></div></div>
           <div class="filtro-linha" id="linha-mu" hidden><span class="filtro-rotulo">MU</span><div id="chips-mu" class="filtros-setor"></div></div>
           <div class="filtro-linha" id="linha-setor" hidden><span class="filtro-rotulo">Setor</span><div id="chips-setor" class="filtros-setor"></div></div>
@@ -158,6 +157,7 @@
           <div class="filtros">
             <input id="busca-planilha" class="busca" type="search" placeholder="Procurar na planilha" aria-label="Procurar na planilha">
             <label class="opcao"><input type="checkbox" id="so-minhas"> Só as linhas que eu incluí</label>
+            <label class="opcao">Mostrar <select id="planilha-origem" aria-label="Mostrar na planilha"><option value="todas">Tudo</option><option value="relacionamento">Só relacionamento</option><option value="scan">Só scan de crachá</option></select></label>
             <button id="botao-baixar-planilha" type="button" class="botao botao-secundario">Baixar em Excel</button>
           </div>
           <p id="planilha-contagem" class="nota" aria-live="polite"></p>
@@ -337,7 +337,7 @@
 
       <section class="secao">
         <h3>Listas no mapa</h3>
-        <p class="nota">Cada lista mostra os envios que recebeu (quando e por quem). Dá para excluir só um envio ou a lista inteira.</p>
+        <p class="nota">Cada lista mostra os envios que recebeu (quando e por quem). Dá para excluir só um envio ou a lista inteira. Se uma lista de booth entrou como relacionamento por engano, use “Marcar como scan de crachá” no envio.</p>
         <ul id="lista-lotes" class="lotes"></ul>
       </section>
 
@@ -395,9 +395,9 @@
   <script src="supabase.js"></script>
   <script async src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="regras.js?v=11"></script>
-  <script src="visual.js?v=11"></script>
-  <script src="planilha.js?v=11"></script>
-  <script src="app.js?v=11"></script>
+  <script src="regras.js?v=12"></script>
+  <script src="visual.js?v=12"></script>
+  <script src="planilha.js?v=12"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>

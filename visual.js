@@ -536,15 +536,23 @@
   const cabecalhoTabela = (colunas) => el('thead', {}, el('tr', {}, ...colunas.map(([t, classe]) => el('th', { scope: 'col', class: classe || '', text: t }))));
 
   // pessoas: [{ chave, nome, cargo, grade, empresa, eventos: [{ evento, dias, tipos }], relacionamento: [{ evento, data, interacao }] }]
+  // O nome só vira link quando a pessoa (ou a empresa) também está no relacionamento: o link leva à história dela no mapa.
   function desenhaTabelaScanPessoas(caixa, pessoas, opcoes) {
-    const { aoEscolher, aoVerEmpresa } = opcoes;
+    const { aoEscolher, aoVerEmpresa, empresaNoMapa } = opcoes;
     caixa.replaceChildren();
     if (!pessoas.length) { caixa.append(el('p', { class: 'cz-vazio', text: 'Ninguém encontrado com esses filtros.' })); return; }
     const linhas = pessoas.map((p) => {
-      const nome = el('button', { type: 'button', class: 'cz-pessoa-link', text: p.nome, title: 'Ver a história desta pessoa no mapa' });
-      nome.addEventListener('click', () => aoEscolher(p.chave));
-      const empresa = el('button', { type: 'button', class: 'cz-pessoa-link cz-link-discreto', text: p.empresa, title: 'Ver a história desta empresa no mapa' });
-      empresa.addEventListener('click', () => aoVerEmpresa(p.empresa));
+      let nome = el('span', { class: 'cz-scan-nome', text: p.nome });
+      if (p.relacionamento.length) {
+        nome = el('button', { type: 'button', class: 'cz-pessoa-link', text: p.nome, title: 'Ver o relacionamento desta pessoa no mapa' });
+        nome.addEventListener('click', () => aoEscolher(p));
+      }
+      const noMapa = empresaNoMapa ? empresaNoMapa(p.empresa) : '';
+      let empresa = el('span', { text: p.empresa });
+      if (noMapa) {
+        empresa = el('button', { type: 'button', class: 'cz-pessoa-link cz-link-discreto', text: p.empresa, title: 'Ver o relacionamento desta empresa no mapa' });
+        empresa.addEventListener('click', () => aoVerEmpresa(noMapa));
+      }
       const onde = el('div', { class: 'cz-scan-onde' }, ...p.eventos.map((e) => el('span', {},
         el('b', { text: e.evento }), el('span', { text: ` · ${fmtDias(e.dias)} · ${e.tipos.join(', ')}` }))));
       const rel = p.relacionamento.length
@@ -570,9 +578,12 @@
     caixa.replaceChildren();
     if (!empresas.length) { caixa.append(el('p', { class: 'cz-vazio', text: 'Nenhuma empresa encontrada com esses filtros.' })); return; }
     const linhas = empresas.map((e) => {
-      const nome = el('button', { type: 'button', class: 'cz-pessoa-link', text: e.empresa, title: 'Ver a história desta empresa no mapa' });
-      nome.addEventListener('click', () => aoEscolher(e.empresa));
       const re = e.relacionamento;
+      let nome = el('span', { class: 'cz-scan-nome', text: e.empresa });
+      if (re) {
+        nome = el('button', { type: 'button', class: 'cz-pessoa-link', text: e.empresa, title: 'Ver o relacionamento desta empresa no mapa' });
+        nome.addEventListener('click', () => aoEscolher(re.nome || e.empresa));
+      }
       const rel = re
         ? el('span', { class: 'cz-scan-rel-sim', text: `${plural(re.interacoes, 'interação', 'interações')}${re.anos.length ? ` (${juntaE(re.anos)})` : ''}` })
         : el('span', { class: 'cz-zero', 'aria-label': 'Não está no relacionamento', text: '—' });
@@ -589,7 +600,7 @@
   }
 
   return {
-    VERSAO: '11', MESES, fmtN, fmtData, fmtDataCurta, fmtPeriodo, fmtDias, plural, porNome, juntaE, el, icone, marcaScan,
+    VERSAO: '12', MESES, fmtN, fmtData, fmtDataCurta, fmtPeriodo, fmtDias, plural, porNome, juntaE, el, icone, marcaScan,
     desenhaChips, desenhaSetores, desenhaLinhaDoTempo, desenhaGrades, desenhaTabelaGrades, desenhaListaPessoas, desenhaAlternador, desenhaEmpresas, desenhaPessoas, desenhaDetalhe, desenhaDetalhePessoa,
     desenhaCartoesNumero, desenhaEventosScan, desenhaTabelaScanPessoas, desenhaTabelaScanEmpresas, desenhaFiltrosAtivos,
   };

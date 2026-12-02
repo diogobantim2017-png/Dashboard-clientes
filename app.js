@@ -12,7 +12,7 @@
   const cfg = window.CRUZ_CONFIG || {};
   const TABELA = 'cruz_interacoes';
   const TABELA_APELIDOS = 'cruz_apelidos';
-  const VERSAO = '11';
+  const VERSAO = '12';
   const COLUNAS_SEM_ORIGEM = 'id,evento,data_evento,empresa,setor,nome,cargo,interacao,observacoes,lote,arquivo,enviado_por,enviado_por_nome,enviado_por_id,criado_em,mu,grade,lista';
   const COLUNAS = `${COLUNAS_SEM_ORIGEM},origem`;
 
@@ -112,11 +112,10 @@
     ano: 'Todos',
     mu: 'Todas',
     setor: 'Todos',
-    origem: 'Todas',
     evento: '',
     aba: 'mapa',
     tabela: { sel: { empresa: '', grade: '' }, ordem: { campo: 'total', direcao: -1 }, busca: '' },
-    planilha: { busca: '', soMinhas: false, ordem: { campo: 'criado_em', direcao: -1 }, limite: 200 },
+    planilha: { busca: '', soMinhas: false, origem: 'todas', ordem: { campo: 'criado_em', direcao: -1 }, limite: 200 },
     scan: { evento: '', tipo: '', grade: '', visao: 'pessoas', busca: '', soRelacionamento: false, limite: 100 },
     visao: 'empresas',
     empresa: '',
@@ -357,17 +356,15 @@
   const muDaLinha = (l) => R.limpa(l.mu) || R.SEM_MU;
   const setorDaLinha = (l) => l.setor || R.SEM_SETOR;
   const origemDaLinha = (l) => (R.ehScan(l) ? R.ORIGEM_SCAN : R.ORIGEM_PADRAO);
-  // Na aba de scan, só entram as leituras de crachá; nas outras vale o filtro "Origem".
-  const origemEfetiva = () => (estado.aba === 'scan' ? R.ORIGEM_SCAN : estado.origem);
+  // Scan de crachá fica separado: o mapa e as grades mostram só relacionamento; a aba de scan mostra só as leituras de crachá.
+  const origemEfetiva = () => (estado.aba === 'scan' ? R.ORIGEM_SCAN : R.ORIGEM_PADRAO);
+  const doLado = (l) => origemDaLinha(l) === origemEfetiva();
 
   // Linhas que passam pelos filtros. "ignorar" deixa um filtro de fora, para contar as opções dele.
-  const filtradas = (ignorar = '') => {
-    const origem = origemEfetiva();
-    return estado.linhas.filter((l) => (ignorar === 'ano' || estado.ano === 'Todos' || anoDaLinha(l) === estado.ano)
-      && (ignorar === 'mu' || estado.mu === 'Todas' || muDaLinha(l) === estado.mu)
-      && (ignorar === 'setor' || estado.setor === 'Todos' || setorDaLinha(l) === estado.setor)
-      && (ignorar === 'origem' || origem === 'Todas' || origemDaLinha(l) === origem));
-  };
+  const filtradas = (ignorar = '') => estado.linhas.filter((l) => doLado(l)
+    && (ignorar === 'ano' || estado.ano === 'Todos' || anoDaLinha(l) === estado.ano)
+    && (ignorar === 'mu' || estado.mu === 'Todas' || muDaLinha(l) === estado.mu)
+    && (ignorar === 'setor' || estado.setor === 'Todos' || setorDaLinha(l) === estado.setor));
 
   const empresasPor = (linhas, chaveDe) => {
     const m = new Map();
@@ -380,14 +377,14 @@
   };
 
   function calcula() {
-    const todas = estado.linhas;
+    // "todas": as linhas do lado que está na tela (relacionamento no mapa e nas grades, scan na aba de scan).
+    const todas = estado.linhas.filter(doLado);
     const anos = [...new Set(todas.map(anoDaLinha))].filter(Boolean).sort();
     const temMU = todas.some((l) => R.limpa(l.mu));
-    const temScan = todas.some(R.ehScan);
+    const temScan = estado.linhas.some(R.ehScan);
     if (estado.ano !== 'Todos' && !anos.includes(estado.ano)) estado.ano = 'Todos';
     if (estado.mu !== 'Todas' && !todas.some((l) => muDaLinha(l) === estado.mu)) estado.mu = 'Todas';
     if (estado.setor !== 'Todos' && !todas.some((l) => setorDaLinha(l) === estado.setor)) estado.setor = 'Todos';
-    if (estado.origem !== 'Todas' && !temScan) estado.origem = 'Todas';
     const visiveis = filtradas();
 
     const anosEmpresa = new Map();
@@ -441,15 +438,19 @@
       opAno: empresasPor(filtradas('ano'), anoDaLinha),
       opMu: empresasPor(filtradas('mu'), muDaLinha),
       opSetor: empresasPor(filtradas('setor'), setorDaLinha),
-      opOrigem: empresasPor(filtradas('origem'), origemDaLinha),
-      empresasTodas: R.porEmpresa(todas),
-      pessoasTodas: R.porPessoa(todas),
-      lotes: R.lotes(todas),
-      listas: R.listas(todas),
+      // Todas as empresas e pessoas (para Gerenciar listas e a Planilha) e só as do mapa (para as histórias).
+      empresasTodas: R.porEmpresa(estado.linhas),
+      pessoasTodas: R.porPessoa(estado.linhas),
+      empresasMapa: R.porEmpresa(todas),
+      pessoasMapa: R.porPessoa(todas),
+      lotes: R.lotes(estado.linhas),
+      listas: R.listas(estado.linhas),
     };
-    if (estado.empresa && !estado.calc.empresasTodas.some((e) => e.empresa === estado.empresa)) estado.empresa = '';
-    if (estado.pessoa && !estado.calc.pessoasTodas.some((p) => p.chave === estado.pessoa)) estado.pessoa = '';
-    if (estado.aba !== 'scan' && estado.evento && !estado.calc.porEvento.some((e) => e.evento === estado.evento)) estado.evento = '';
+    if (estado.aba !== 'scan') {
+      if (estado.empresa && !estado.calc.empresasMapa.some((e) => e.empresa === estado.empresa)) estado.empresa = '';
+      if (estado.pessoa && !estado.calc.pessoasMapa.some((p) => p.chave === estado.pessoa)) estado.pessoa = '';
+      if (estado.evento && !estado.calc.porEvento.some((e) => e.evento === estado.evento)) estado.evento = '';
+    }
   }
 
   const setorDaEmpresa = (empresa) => (estado.calc.empresasTodas.find((e) => e.empresa === empresa) || {}).setor || R.SEM_SETOR;
@@ -589,14 +590,6 @@
 
   function desenhaFiltros() {
     const c = estado.calc;
-    // "Origem" só aparece quando já tem scan de crachá no mapa (e não na aba de scan, que já é só scan).
-    $('#linha-origem').hidden = !c.temScan || estado.aba === 'scan';
-    if (c.temScan) {
-      V.desenhaChips($('#chips-origem'), [{ valor: 'Todas', rotulo: 'Tudo' },
-        { valor: R.ORIGEM_PADRAO, rotulo: R.ROTULO_ORIGEM.relacionamento, n: (c.opOrigem.get(R.ORIGEM_PADRAO) || new Set()).size },
-        { valor: R.ORIGEM_SCAN, rotulo: R.ROTULO_ORIGEM.scan, n: (c.opOrigem.get(R.ORIGEM_SCAN) || new Set()).size }], estado.origem,
-      (origem) => { estado.origem = origem; estado.evento = ''; refaz(); });
-    }
     // Na aba de scan, sem nenhum scan ainda, os filtros não têm o que filtrar.
     const nadaParaFiltrar = estado.aba === 'scan' && !c.temScan;
     $('#linha-ano').hidden = c.anos.length < 2 || nadaParaFiltrar;
@@ -624,11 +617,6 @@
     $('#num-empresas-texto').textContent = r.recorrentes ? `empresas, ${fmtN(r.recorrentes)} em mais de um evento` : 'empresas encontraram a gente';
     $('#num-pessoas').textContent = fmtN(r.pessoas);
     $('#num-interacoes').textContent = fmtN(estado.calc.visiveis.length);
-    const scans = estado.calc.visiveis.filter(R.ehScan).length;
-    let textoInteracoes = 'interações (almoço, coquetel, estande…)';
-    if (scans && scans === estado.calc.visiveis.length) textoInteracoes = 'leituras de scan de crachá';
-    else if (scans) textoInteracoes = `interações, ${fmtN(scans)} delas por scan de crachá`;
-    $('#num-interacoes-texto').textContent = textoInteracoes;
     $('#num-eventos').textContent = fmtN(r.eventos);
   }
 
@@ -686,8 +674,8 @@
     $('#mapa-mais').hidden = true;
 
     if (mostrando === 'pessoa') {
-      const info = estado.calc.pessoasTodas.find((p) => p.chave === estado.pessoa);
-      const linhas = estado.linhas.filter((l) => R.limpa(l.nome) && R.chavePessoa(l) === estado.pessoa);
+      const info = estado.calc.pessoasMapa.find((p) => p.chave === estado.pessoa);
+      const linhas = estado.linhas.filter((l) => !R.ehScan(l) && R.limpa(l.nome) && R.chavePessoa(l) === estado.pessoa);
       V.desenhaDetalhePessoa($('#detalhe-pessoa'), info, linhas, {
         corDe,
         aoVoltar: () => { estado.pessoa = ''; estado.visao = 'pessoas'; desenhaLista(); rolaPara('#empresas'); },
@@ -696,8 +684,8 @@
       return;
     }
     if (mostrando === 'empresa') {
-      const info = estado.calc.empresasTodas.find((e) => e.empresa === estado.empresa);
-      const linhas = estado.linhas.filter((l) => l.empresa === estado.empresa);
+      const info = estado.calc.empresasMapa.find((e) => e.empresa === estado.empresa);
+      const linhas = estado.linhas.filter((l) => !R.ehScan(l) && l.empresa === estado.empresa);
       V.desenhaDetalhe($('#detalhe-empresa'), info, linhas, {
         corDe,
         aoVoltar: () => { estado.empresa = ''; estado.visao = 'empresas'; desenhaLista(); rolaPara('#empresas'); },
@@ -819,11 +807,14 @@
     if (s.visao === 'empresas') {
       V.desenhaTabelaScanEmpresas($('#scan-tabela'), empresas.slice(0, s.limite), { aoEscolher: irParaEmpresa, corDe });
       const comRel = empresas.filter((e) => e.relacionamento).length;
-      $('#scan-contagem').textContent = `${plural(total, 'empresa', 'empresas')}${filtrando ? ' com esses filtros' : ''}; ${fmtN(comRel)} também no relacionamento. Clique no nome para ver a história no mapa.`;
+      $('#scan-contagem').textContent = `${plural(total, 'empresa', 'empresas')}${filtrando ? ' com esses filtros' : ''}; ${fmtN(comRel)} também no relacionamento. Nome sublinhado: clique para ver o relacionamento no mapa.`;
     } else {
-      V.desenhaTabelaScanPessoas($('#scan-tabela'), pessoas.slice(0, s.limite), { aoEscolher: irParaPessoa, aoVerEmpresa: irParaEmpresa });
+      const relEmpresas = new Map(lista.listaEmpresas.filter((e) => e.relacionamento).map((e) => [e.empresa, e.relacionamento.nome || e.empresa]));
+      V.desenhaTabelaScanPessoas($('#scan-tabela'), pessoas.slice(0, s.limite), {
+        aoEscolher: (p) => irParaPessoa(p.relacionamento[0].chave), aoVerEmpresa: irParaEmpresa, empresaNoMapa: (empresa) => relEmpresas.get(empresa) || '',
+      });
       const comRel = pessoas.filter((p) => p.relacionamento.length).length;
-      $('#scan-contagem').textContent = `${plural(total, 'pessoa', 'pessoas')}${filtrando ? ' com esses filtros' : ''}; ${fmtN(comRel)} também no relacionamento. Clique no nome para ver a história no mapa.`;
+      $('#scan-contagem').textContent = `${plural(total, 'pessoa', 'pessoas')}${filtrando ? ' com esses filtros' : ''}; ${fmtN(comRel)} também no relacionamento. Nome sublinhado: clique para ver o relacionamento no mapa.`;
     }
     const falta = total - s.limite;
     $('#scan-mais').hidden = falta <= 0;
@@ -879,10 +870,18 @@
         el('ul', { class: 'envios' }, ...ls.envios.map((e) => {
           const nome = quemEnviou(e);
           const texto = [fmtQuando(e.criado_em), nome ? `por ${nome}` : '', e.arquivo].filter(Boolean).join(', ');
+          // Envio que entrou com o tipo errado: dá para passar para scan de crachá (ou de volta para relacionamento) sem subir de novo.
+          const temRel = e.linhas > (e.scans || 0);
+          const temScan = (e.scans || 0) > 0;
           return el('li', {},
             el('span', { class: 'lote-texto' },
               el('span', {}, el('span', { text: `${texto}: ${textoLinhas(e.linhas, e.scans)}` }), ehMinha(e) ? el('span', { class: 'lote-voce', text: 'seu envio' }) : null)),
-            el('button', { type: 'button', class: 'botao botao-perigo', text: 'Excluir envio', 'data-lote': e.lote, 'aria-label': `Excluir este envio de ${ls.lista}` }));
+            el('span', { class: 'envio-botoes' },
+              temRel ? el('button', { type: 'button', class: 'botao botao-secundario botao-pequeno', text: 'Marcar como scan de crachá', 'data-converter': R.ORIGEM_SCAN, 'data-envio': e.lote,
+                'aria-label': `Marcar este envio de ${ls.lista} como scan de crachá` }) : null,
+              temScan ? el('button', { type: 'button', class: 'botao botao-secundario botao-pequeno', text: 'Marcar como relacionamento', 'data-converter': R.ORIGEM_PADRAO, 'data-envio': e.lote,
+                'aria-label': `Marcar este envio de ${ls.lista} como relacionamento` }) : null,
+              el('button', { type: 'button', class: 'botao botao-perigo', text: 'Excluir envio', 'data-lote': e.lote, 'aria-label': `Excluir este envio de ${ls.lista}` })));
         })))));
     }
     const nomes = estado.calc.empresasTodas.map((e) => e.empresa).sort(porNome);
@@ -944,6 +943,58 @@
       avisa(`Não deu para salvar o nome. ${traduzErro(e)}`, 'erro');
     } finally {
       botao.disabled = false;
+    }
+  }
+
+  // Muda um envio inteiro de lado: relacionamento (mapa) ou scan de crachá (aba de scan).
+  // Ao virar scan, o que não for um lugar conhecido vira "Visita ao estande" e as leituras repetidas
+  // (mesma pessoa, no mesmo dia e lugar) viram uma só.
+  async function converterEnvio(lote, para) {
+    const paraScan = para === R.ORIGEM_SCAN;
+    if (estado.semOrigem) {
+      avisa('Para separar o scan de crachá falta 1 passo: no Supabase, abra o SQL Editor, cole o arquivo banco.sql novo e clique em Run.', 'erro');
+      return;
+    }
+    const doEnvio = estado.linhas.filter((l) => l.lote === lote);
+    const mudar = doEnvio.filter((l) => R.ehScan(l) !== paraScan);
+    if (!mudar.length) return;
+    const pergunta = paraScan
+      ? `Marcar ${plural(mudar.length, 'linha', 'linhas')} deste envio como scan de crachá? Elas saem do mapa e vão para a aba Scan de crachá. Leituras repetidas (mesma pessoa, no mesmo dia e lugar) viram uma só.`
+      : `Marcar ${plural(mudar.length, 'linha', 'linhas')} deste envio como relacionamento? Elas saem da aba Scan de crachá e voltam para o mapa.`;
+    if (!window.confirm(pergunta)) return;
+    const emPartes = async (ids, fazer) => {
+      for (let i = 0; i < ids.length; i += 300) {
+        const { error } = await fazer(ids.slice(i, i + 300));
+        if (error) throw error;
+      }
+    };
+    try {
+      await emPartes(mudar.map((l) => l.id), (ids) => sb.from(TABELA).update({ origem: para }).in('id', ids));
+      let juntadas = 0;
+      if (paraScan) {
+        const semLugar = mudar.filter((l) => !R.INTERACOES.includes(l.interacao));
+        await emPartes(semLugar.map((l) => l.id), (ids) => sb.from(TABELA).update({ interacao: R.SCAN_PADRAO }).in('id', ids));
+        const viradas = mudar.map((l) => ({ ...l, origem: R.ORIGEM_SCAN, interacao: R.INTERACOES.includes(l.interacao) ? l.interacao : R.SCAN_PADRAO }));
+        const vistas = new Set(estado.linhas.filter((l) => R.ehScan(l) && R.limpa(l.nome)).map(R.chaveLeitura));
+        const apagar = [];
+        for (const l of viradas.sort((a, b) => a.id - b.id)) {
+          if (!R.limpa(l.nome)) continue;
+          const k = R.chaveLeitura(l);
+          if (vistas.has(k)) apagar.push(l.id); else vistas.add(k);
+        }
+        await emPartes(apagar, (ids) => sb.from(TABELA).delete().in('id', ids));
+        juntadas = apagar.length;
+      }
+      avisa(paraScan
+        ? `Pronto: ${plural(mudar.length - juntadas, 'leitura foi', 'leituras foram')} para a aba Scan de crachá${juntadas ? ` (${plural(juntadas, 'leitura repetida foi juntada', 'leituras repetidas foram juntadas')})` : ''}. O mapa agora mostra só relacionamento.`
+        : `Pronto: ${plural(mudar.length, 'linha voltou', 'linhas voltaram')} para o mapa, como relacionamento.`);
+      await recarregar();
+      desenhaGerenciar();
+      desenhaPerfil();
+    } catch (e) {
+      avisa(`Não deu para mudar o envio. ${traduzErro(e)}`, 'erro');
+      await recarregar();
+      desenhaGerenciar();
     }
   }
 
@@ -1071,13 +1122,17 @@
   const ROTULO_CURTO = { evento: 'Evento', data: 'Data', empresa: 'Empresa', mu: 'MU', setor: 'Setor', nome: 'Nome', sobrenome: 'Sobrenome', cargo: 'Cargo',
     grade: 'Grade', email: 'E-mail', interacao: 'Tipo de interação', origem: 'Origem', observacoes: 'Observações' };
 
-  // Pelo nome do arquivo ou pelas colunas, parece um arquivo de scan de crachá?
-  const pareceScan = (nomeArquivo, cabecalho) => {
+  // Parece uma lista de booth (scan de crachá)? Pelo nome do arquivo, pelos títulos das colunas
+  // ou porque quase todas as linhas são "Visita ao estande".
+  const pareceScan = (nomeArquivo, cabecalho, tabela = [], colunaTipo) => {
     const k = R.chave(nomeArquivo);
-    if (/\b(scan|scans|scaneados?|escaneados?|cracha|crachas|badge|badges|leituras?)\b/.test(k) || /lead retrieval|leads do estande|leads estande|leads booth|booth leads/.test(k)) return true;
+    if (/\b(scan|scans|scaneados?|escaneados?|cracha|crachas|badge|badges|leituras?|booth|booths|estande|estandes|stand|leads?)\b/.test(k) || /lead retrieval/.test(k)) return true;
     // Só títulos de coluna contam (textos longos, como a nota "Como usar" do modelo, ficam de fora).
-    return (cabecalho || []).filter((c) => R.limpa(c).length <= 40)
-      .some((c) => /scan|leitura|capturad|leitor|badge|cracha/.test(R.chave(c).replace(/ /g, '')));
+    if ((cabecalho || []).filter((c) => R.limpa(c).length <= 40)
+      .some((c) => /scan|leitura|capturad|leitor|badge|cracha|booth/.test(R.chave(c).replace(/ /g, '')))) return true;
+    if (colunaTipo === undefined) return false;
+    const tipos = tabela.map((l) => R.limpa(l[colunaTipo])).filter(Boolean);
+    return tipos.length >= 3 && tipos.filter((t) => R.normalizaInteracao(t) === R.SCAN_PADRAO).length >= tipos.length * 0.8;
   };
   const listaEscolhida = () => (estado.calc ? estado.calc.listas.find((l) => l.lista === $('#lista-existente').value) : null) || null;
   const nomeDoEvento = (texto) => {
@@ -1135,7 +1190,7 @@
     // Com a coluna Origem, cada linha diz o que é; o tipo marcado vale só para as linhas sem origem.
     const temColunaOrigem = envio.mapa.origem !== undefined;
     const notas = [];
-    if (envio.autoScan && !existente) notas.push('Marcamos “Scan de crachá” porque o arquivo parece ser de scan. Se não for, troque acima.');
+    if (envio.autoScan && !existente) notas.push('Marcamos “Scan de crachá” porque o arquivo parece ser de booth (scan). Ele fica separado, na aba Scan de crachá. Se não for, troque acima.');
     if (existente) notas.push(existente.scan ? 'Esta lista é de scan de crachá.' : (existente.scans ? 'Esta lista tem relacionamento e scan de crachá.' : 'Esta lista é de relacionamento.'));
     if (temColunaOrigem) notas.push(`A planilha tem a coluna Origem: cada linha entra como ela diz (relacionamento ou scan de crachá). As linhas com a Origem em branco entram como ${tipoTexto}.`);
     else if (existente) notas.push(`A atualização entra como ${tipoTexto}.`);
@@ -1227,7 +1282,9 @@
     if (!envio.origemPedida) {
       // A coluna Origem não conta para achar que é scan: numa lista com as duas coisas, ela é só a coluna que separa.
       const cabecalhoSemOrigem = envio.cabecalho.filter((_, i) => i !== envio.mapa.origem);
-      envio.autoScan = pareceScan(envio.nomeArquivo, cabecalhoSemOrigem);
+      // Com a coluna Origem, cada linha já diz o que é: o tipo de interação não decide a lista toda.
+      const colunaTipo = envio.mapa.origem === undefined ? envio.mapa.interacao : undefined;
+      envio.autoScan = pareceScan(envio.nomeArquivo, cabecalhoSemOrigem, envio.tabela, colunaTipo);
       marca('origem-envio', envio.autoScan ? R.ORIGEM_SCAN : R.ORIGEM_PADRAO);
     }
     const mesma = estado.calc.listas.find((l) => R.chave(l.lista) === R.chave(base));
@@ -1345,15 +1402,16 @@
       const empresas = new Set(p.linhas.map((l) => l.empresa)).size;
       if (misto) {
         blocos.push(el('p', { class: 'resumo-grande' }, V.icone('participou'),
-          el('span', { text: `${plural(nRel, 'interação de relacionamento', 'interações de relacionamento')} e ${plural(nScan, 'leitura de scan de crachá', 'leituras de scan de crachá')} vão entrar no mapa` })));
-        blocos.push(el('p', { class: 'nota', text: `São ${plural(pessoas, 'pessoa', 'pessoas')} de ${plural(empresas, 'empresa', 'empresas')}. A coluna Origem diz o que é cada linha; as de scan aparecem também na aba Scan de crachá.` }));
+          el('span', { text: `${plural(nRel, 'interação de relacionamento vai', 'interações de relacionamento vão')} para o mapa e ${plural(nScan, 'leitura de scan de crachá vai', 'leituras de scan de crachá vão')} para a aba Scan de crachá` })));
+        blocos.push(el('p', { class: 'nota', text: `São ${plural(pessoas, 'pessoa', 'pessoas')} de ${plural(empresas, 'empresa', 'empresas')}. A coluna Origem diz o que é cada linha, e uma coisa não se mistura com a outra.` }));
       } else if (scan) {
         blocos.push(el('p', { class: 'resumo-grande' }, V.icone('cracha'),
-          el('span', { text: `${plural(pessoas, 'pessoa escaneada', 'pessoas escaneadas')} de ${plural(empresas, 'empresa', 'empresas')} vão entrar no mapa` })));
-        blocos.push(el('p', { class: 'nota', text: `${plural(n, 'leitura', 'leituras')}: cada pessoa conta uma vez por dia em cada lugar (estande, palestra…). Elas aparecem na aba Scan de crachá e no mapa, marcadas como scan.` }));
+          el('span', { text: `${plural(pessoas, 'pessoa escaneada', 'pessoas escaneadas')} de ${plural(empresas, 'empresa', 'empresas')} vão para a aba Scan de crachá` })));
+        blocos.push(el('p', { class: 'nota', text: `${plural(n, 'leitura', 'leituras')}: cada pessoa conta uma vez por dia em cada lugar (estande, palestra…). O scan fica separado: não entra no mapa de relacionamento.` }));
       } else {
         blocos.push(el('p', { class: 'resumo-grande' }, V.icone('participou'),
-          el('span', { text: `${plural(n, 'interação', 'interações')} de ${plural(pessoas, 'pessoa', 'pessoas')} e ${plural(empresas, 'empresa', 'empresas')} vão entrar no mapa` })));
+          el('span', { text: `${plural(n, 'interação', 'interações')} de ${plural(pessoas, 'pessoa', 'pessoas')} e ${plural(empresas, 'empresa', 'empresas')} vão entrar no mapa, como relacionamento` })));
+        blocos.push(el('p', { class: 'nota', text: 'Se esta for uma lista de booth (scan de crachá), marque “Scan de crachá” lá em cima, para ela ficar separada.' }));
       }
       const anteriores = estado.linhas.filter((l) => R.nomeDaLista(l) === config.lista).length;
       let textoLista = `Lista nova: ${config.lista}.`;
@@ -1446,7 +1504,7 @@
         const pessoas = new Set(p.linhas.filter((l) => l.nome).map(R.chavePessoa)).size;
         const eventos = [...new Set(p.linhas.map((l) => l.evento))];
         Object.assign(estado.scan, { evento: eventos.length === 1 ? eventos[0] : '', tipo: '', grade: '', limite: LIMITE_SCAN });
-        let textoScan = `Pronto: ${plural(pessoas, 'pessoa escaneada entrou', 'pessoas escaneadas entraram')} no mapa (${plural(enviados, 'leitura', 'leituras')}) e o envio ficou salvo no seu perfil.`;
+        let textoScan = `Pronto: ${plural(pessoas, 'pessoa escaneada entrou', 'pessoas escaneadas entraram')} na aba Scan de crachá (${plural(enviados, 'leitura', 'leituras')}) e o envio ficou salvo no seu perfil.`;
         if (config.tipo === 'atualizar') {
           textoScan = config.modo === 'trocar'
             ? `Pronto: a lista ${config.lista} foi trocada pela versão nova (${plural(enviados, 'leitura', 'leituras')}).`
@@ -1462,8 +1520,8 @@
       estado.empresa = '';
       estado.pessoa = '';
       // Lista com as duas coisas: diz quantas linhas de cada.
-      const partes = nScan ? ` (${plural(enviados - nScan, 'interação de relacionamento', 'interações de relacionamento')} e ${plural(nScan, 'leitura de scan de crachá', 'leituras de scan de crachá')})` : '';
-      let texto = `Pronto: ${plural(enviados, 'interação entrou', 'interações entraram')} no mapa${partes} e o envio ficou salvo no seu perfil.`;
+      const partes = nScan ? ` (${plural(enviados - nScan, 'interação de relacionamento', 'interações de relacionamento')} no mapa e ${plural(nScan, 'leitura', 'leituras')} na aba Scan de crachá)` : '';
+      let texto = `Pronto: ${plural(enviados, 'interação entrou', 'interações entraram')}${partes || ' no mapa'} e o envio ficou salvo no seu perfil.`;
       if (config.tipo === 'atualizar') {
         texto = config.modo === 'trocar'
           ? `Pronto: a lista ${config.lista} foi trocada pela versão nova (${plural(enviados, 'interação', 'interações')})${partes ? `, com ${plural(nScan, 'leitura', 'leituras')} de scan de crachá` : ''}.`
@@ -1565,6 +1623,7 @@
     $('#conteudo-planilha').addEventListener('paste', aoColar);
     $('#busca-planilha').addEventListener('input', (e) => { estado.planilha.busca = e.target.value; estado.planilha.limite = POR_PAGINA; desenhaPlanilha(); });
     $('#so-minhas').addEventListener('change', (e) => { estado.planilha.soMinhas = e.target.checked; estado.planilha.limite = POR_PAGINA; desenhaPlanilha(); });
+    $('#planilha-origem').addEventListener('change', (e) => { estado.planilha.origem = e.target.value; estado.planilha.limite = POR_PAGINA; desenhaPlanilha(); });
     $('#planilha-mais').addEventListener('click', () => { estado.planilha.limite += POR_PAGINA; desenhaPlanilha(); });
     $('#botao-baixar-planilha').addEventListener('click', baixarDados);
   }
@@ -1592,10 +1651,11 @@
     preencheListas();
     if (edicao.editando()) { planilhaPendente = true; return; }
     planilhaPendente = false;
-    const { busca, soMinhas, ordem, limite } = estado.planilha;
+    const { busca, soMinhas, origem, ordem, limite } = estado.planilha;
     const procura = R.chave(busca);
     let linhas = estado.linhas;
     if (soMinhas) linhas = linhas.filter(ehMinha);
+    if (origem !== 'todas') linhas = linhas.filter((l) => origemDaLinha(l) === origem);
     if (procura) {
       linhas = linhas.filter((l) => R.chave([l.evento, dataCurta(l.data_evento), l.empresa, l.mu, l.setor, l.nome, l.cargo, R.gradeDaLinha(l),
         l.interacao, l.observacoes, R.nomeDaLista(l), quemEnviou(l), R.ehScan(l) ? 'scan de cracha' : ''].join(' ')).includes(procura));
@@ -1619,10 +1679,10 @@
       texto: textoCelula,
       origem: origemCelula,
       icone: V.icone,
-      vazio: procura || soMinhas ? 'Nada encontrado.' : 'A planilha ainda está vazia. Digite o primeiro cliente na linha azul e aperte Enter.',
+      vazio: procura || soMinhas || origem !== 'todas' ? 'Nada encontrado.' : 'A planilha ainda está vazia. Digite o primeiro cliente na linha azul e aperte Enter.',
     });
     const total = ordenadas.length;
-    let contagem = `${plural(total, 'linha', 'linhas')}${procura || soMinhas ? ' encontradas' : ' na planilha'}.`;
+    let contagem = `${plural(total, 'linha', 'linhas')}${procura || soMinhas || origem !== 'todas' ? ' encontradas' : ' na planilha'}.`;
     if (total > pagina.length) contagem += ` Mostrando ${fmtN(pagina.length)}.`;
     $('#planilha-contagem').textContent = contagem;
     $('#planilha-mais').hidden = total <= pagina.length;
@@ -1862,6 +1922,8 @@
     $('#botao-enviar').addEventListener('click', enviar);
 
     $('#lista-lotes').addEventListener('click', (e) => {
+      const converter = e.target.closest('button[data-converter]');
+      if (converter) { converterEnvio(converter.dataset.envio, converter.dataset.converter); return; }
       const lista = e.target.closest('button[data-lista]');
       if (lista) { excluirLista(lista.dataset.lista); return; }
       const b = e.target.closest('button[data-lote]');

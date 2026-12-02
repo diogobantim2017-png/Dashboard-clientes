@@ -10,7 +10,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const VERSAO = '11';
+  const VERSAO = '12';
   const SEM_SETOR = 'Sem setor';
   const SETORES = ['Bancos', 'Seguros', 'Varejo', 'Telecom', 'Saúde', 'Energia', 'Indústria', 'Governo', 'Tecnologia', 'Serviços', 'Outro'];
   const INTERACOES = ['Visita ao estande', 'Reunião agendada', 'Palestra ou painel', 'Sala VIP', 'Almoço', 'Jantar', 'Café da manhã', 'Coquetel', 'Happy hour', 'Workshop', 'Convidado'];
@@ -898,7 +898,7 @@
     for (const l of relacionamento) {
       if (ehScan(l)) continue;
       const ke = chaveEmpresa(l.empresa);
-      if (!relEmpresa.has(ke)) relEmpresa.set(ke, { interacoes: 0, eventos: new Set(), anos: new Set() });
+      if (!relEmpresa.has(ke)) relEmpresa.set(ke, { nome: l.empresa, interacoes: 0, eventos: new Set(), anos: new Set() });
       const re = relEmpresa.get(ke);
       re.interacoes += 1;
       re.eventos.add(l.evento);
@@ -906,7 +906,7 @@
       if (!limpa(l.nome)) continue;
       const kp = pessoaSolta(l);
       if (!relPessoa.has(kp)) relPessoa.set(kp, []);
-      relPessoa.get(kp).push({ evento: l.evento, data: dia(l), interacao: l.interacao || INTERACAO_PADRAO });
+      relPessoa.get(kp).push({ evento: l.evento, data: dia(l), interacao: l.interacao || INTERACAO_PADRAO, chave: pessoa(l), nome: limpa(l.nome) });
     }
 
     const eventos = new Map();
@@ -971,7 +971,7 @@
       const re = relEmpresa.get(chaveEmpresa(e.empresa));
       return {
         empresa: e.empresa, mu: e.mu, setor: e.setor, leituras: e.leituras, pessoas: e.pessoas.size, alta: altaPorEmpresa.get(e.empresa) || 0, eventos: [...e.eventos],
-        relacionamento: re ? { interacoes: re.interacoes, eventos: [...re.eventos], anos: [...re.anos].filter(Boolean).sort() } : null,
+        relacionamento: re ? { nome: re.nome, interacoes: re.interacoes, eventos: [...re.eventos], anos: [...re.anos].filter(Boolean).sort() } : null,
       };
     });
     const contaGrades = new Map();
@@ -1009,10 +1009,11 @@
       if (!l.lote) continue;
       if (!g.envios.has(l.lote)) {
         g.envios.set(l.lote, { lote: l.lote, arquivo: l.arquivo || '', enviado_por: l.enviado_por || '', enviado_por_nome: l.enviado_por_nome || '',
-          enviado_por_id: l.enviado_por_id || '', criado_em: l.criado_em || '', linhas: 0 });
+          enviado_por_id: l.enviado_por_id || '', criado_em: l.criado_em || '', linhas: 0, scans: 0 });
       }
       const e = g.envios.get(l.lote);
       e.linhas += 1;
+      if (ehScan(l)) e.scans += 1;
       if (l.criado_em && (!e.criado_em || l.criado_em < e.criado_em)) e.criado_em = l.criado_em;
     }
     return [...m.values()].map((g) => {
