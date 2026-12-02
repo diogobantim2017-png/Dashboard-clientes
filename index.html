@@ -2,14 +2,14 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="versao-site" content="8">
+  <meta name="versao-site" content="9">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mapa de cruzamentos: clientes × eventos</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2300112C'/%3E%3Ccircle cx='22' cy='24' r='7' fill='%2300AEEF'/%3E%3Ccircle cx='42' cy='24' r='4' fill='%230070AD'/%3E%3Ccircle cx='22' cy='42' r='4' fill='%230070AD'/%3E%3Ccircle cx='42' cy='42' r='8' fill='%2300AEEF'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="estilo.css?v=8">
+  <link rel="stylesheet" href="estilo.css?v=9">
 </head>
 <body>
   <div id="tela-carregando" class="tela tela-centro"><p class="nota">Abrindo o mapa de cruzamentos…</p></div>
@@ -77,6 +77,8 @@
         </div>
       </section>
 
+      <p id="faixa-banco" class="faixa" role="status" hidden><span><b>Falta 1 passo para usar o scan de crachá:</b> no Supabase, abra o SQL Editor, cole o arquivo <b>banco.sql</b> novo e clique em Run. O resto do site já funciona normal.</span></p>
+
       <section id="vazio" class="cartao vazio" hidden>
         <h2>Ainda não tem nenhum cliente no mapa</h2>
         <p class="nota">Tudo o que for incluído aqui fica salvo e aparece para todo mundo que entrar neste mesmo link, cada um no seu computador.</p>
@@ -96,9 +98,11 @@
           <button type="button" class="aba is-ativa" role="tab" aria-selected="true" data-aba="mapa" id="aba-mapa"><span data-icone="calendario"></span>Mapa</button>
           <button type="button" class="aba" role="tab" aria-selected="false" data-aba="planilha" id="aba-planilha"><span data-icone="lista"></span>Planilha</button>
           <button type="button" class="aba" role="tab" aria-selected="false" data-aba="grades" id="aba-grades"><span data-icone="grade"></span>Grades por empresa</button>
+          <button type="button" class="aba" role="tab" aria-selected="false" data-aba="scan" id="aba-scan"><span data-icone="cracha"></span>Scan de crachá</button>
         </div>
 
         <section class="filtros-globais" id="filtros-globais" aria-label="Filtros do mapa">
+          <div class="filtro-linha" id="linha-origem" hidden><span class="filtro-rotulo">Origem</span><div id="chips-origem" class="filtros-setor"></div></div>
           <div class="filtro-linha" id="linha-ano" hidden><span class="filtro-rotulo">Ano</span><div id="chips-ano" class="filtros-setor"></div></div>
           <div class="filtro-linha" id="linha-mu" hidden><span class="filtro-rotulo">MU</span><div id="chips-mu" class="filtros-setor"></div></div>
           <div class="filtro-linha" id="linha-setor" hidden><span class="filtro-rotulo">Setor</span><div id="chips-setor" class="filtros-setor"></div></div>
@@ -107,7 +111,7 @@
         <section class="numeros" aria-label="Resumo">
           <div class="numero"><span class="numero-icone" data-icone="empresa"></span><span class="numero-valor" id="num-empresas">—</span><span class="numero-texto" id="num-empresas-texto">empresas encontraram a gente</span></div>
           <div class="numero"><span class="numero-icone" data-icone="pessoas"></span><span class="numero-valor" id="num-pessoas">—</span><span class="numero-texto">pessoas de clientes</span></div>
-          <div class="numero"><span class="numero-icone" data-icone="interacoes"></span><span class="numero-valor" id="num-interacoes">—</span><span class="numero-texto">interações (almoço, coquetel, estande…)</span></div>
+          <div class="numero"><span class="numero-icone" data-icone="interacoes"></span><span class="numero-valor" id="num-interacoes">—</span><span class="numero-texto" id="num-interacoes-texto">interações (almoço, coquetel, estande…)</span></div>
           <div class="numero"><span class="numero-icone" data-icone="calendario"></span><span class="numero-valor" id="num-eventos">—</span><span class="numero-texto">eventos com lista</span></div>
         </section>
 
@@ -140,6 +144,7 @@
           </div>
           <div id="grade-empresas"></div>
           <div id="grade-pessoas" hidden></div>
+          <button id="mapa-mais" type="button" class="botao botao-fantasma botao-mais" hidden>Mostrar mais</button>
           <div id="detalhe-empresa" class="detalhe" hidden></div>
           <div id="detalhe-pessoa" class="detalhe" hidden></div>
         </section>
@@ -189,6 +194,73 @@
             <div id="pessoas-grade"></div>
           </div>
         </section>
+
+        <section class="bloco conteudo-aba" id="conteudo-scan" hidden>
+          <div class="scan-topo">
+            <div class="bloco-topo">
+              <h2>Scan de crachá</h2>
+              <p class="nota">Quem teve o crachá lido no nosso estande ou nas ativações dos eventos. Os filtros de ano e MU lá em cima também valem aqui.</p>
+            </div>
+            <button id="botao-subir-scan" type="button" class="botao botao-principal"><span data-icone="subir"></span>Subir scan de crachá</button>
+          </div>
+
+          <div id="scan-vazio" class="cartao vazio" hidden>
+            <h3>Ainda não tem scan de crachá no mapa</h3>
+            <ol class="passos-vazio">
+              <li><span class="passo-icone" data-icone="cracha"></span><b>Depois do evento</b><span>peça à organização o arquivo com os crachás lidos no estande (Excel ou CSV), do jeito que vier.</span></li>
+              <li><span class="passo-icone" data-icone="subir"></span><b>Suba o arquivo</b><span>clique em “Subir scan de crachá”, escolha o arquivo e diga de qual evento é.</span></li>
+              <li><span class="passo-icone" data-icone="pessoas"></span><b>Pronto</b><span>as pessoas aparecem aqui e no mapa, marcadas como scan, junto com o que já se sabe delas.</span></li>
+            </ol>
+          </div>
+
+          <div id="scan-conteudo" class="conteudo-aba">
+            <section class="numeros" id="scan-numeros" aria-label="Resumo do scan de crachá"></section>
+
+            <section class="bloco">
+              <div class="bloco-topo">
+                <h3>Por evento</h3>
+                <p class="nota">Clique num evento para ver só quem foi escaneado nele.</p>
+              </div>
+              <div id="scan-eventos" class="rolagem-lateral"></div>
+            </section>
+
+            <div class="scan-duas">
+              <section class="bloco">
+                <div class="bloco-topo">
+                  <h3>Onde foram escaneadas</h3>
+                  <p class="nota">Clique para filtrar a lista lá embaixo.</p>
+                </div>
+                <div id="scan-tipos"></div>
+              </section>
+              <section class="bloco">
+                <div class="bloco-topo">
+                  <h3>Por grade</h3>
+                  <p class="nota">Clique para filtrar a lista lá embaixo.</p>
+                </div>
+                <div id="scan-grades"></div>
+              </section>
+            </div>
+
+            <section class="bloco" id="scan-quem">
+              <div class="bloco-topo">
+                <h3>Quem foi escaneado</h3>
+                <p class="nota">A coluna “Relacionamento” mostra quem também está nas listas de convidados, almoços, reuniões e coquetéis.</p>
+              </div>
+              <div class="filtros">
+                <div id="scan-alternador"></div>
+                <input id="busca-scan" class="busca" type="search" placeholder="Procurar nome, empresa ou cargo" aria-label="Procurar no scan de crachá">
+              </div>
+              <div class="filtros filtros-linha2">
+                <label class="opcao"><input type="checkbox" id="scan-so-rel"> Só quem também está no relacionamento</label>
+                <button id="botao-baixar-scan" type="button" class="botao botao-secundario">Baixar em Excel</button>
+              </div>
+              <div id="scan-filtros-ativos"></div>
+              <p id="scan-contagem" class="nota" aria-live="polite"></p>
+              <div id="scan-tabela"></div>
+              <button id="scan-mais" type="button" class="botao botao-fantasma botao-mais" hidden>Mostrar mais</button>
+            </section>
+          </div>
+        </section>
       </div>
     </main>
   </div>
@@ -202,13 +274,20 @@
       <label class="zona-arquivo" id="zona-arquivo">
         <span class="zona-icone" data-icone="subir"></span>
         <span class="zona-titulo">Clique aqui e escolha a planilha do evento</span>
-        <span class="nota">Excel ou CSV. Pode ser o modelo ou a lista do jeito que veio do evento.</span>
+        <span class="nota" id="zona-nota">Excel ou CSV. Pode ser o modelo ou a lista do jeito que veio do evento.</span>
         <input id="arquivo" type="file" accept=".xlsx,.xls,.csv,.txt">
       </label>
-      <p class="nota">Ainda não tem a planilha? <a href="modelo-lista-cruzamentos.xlsx" download>Baixe o modelo</a>.</p>
+      <p class="nota" id="link-modelo">Ainda não tem a planilha? <a href="modelo-lista-cruzamentos.xlsx" download>Baixe o modelo</a>.</p>
 
       <div id="envio-resultado" class="envio-resultado" hidden>
         <p id="envio-arquivo" class="nota"></p>
+        <div class="caixa-lista caixa-origem">
+          <p><b>Que tipo de lista é esta?</b></p>
+          <label class="opcao"><input type="radio" name="origem-envio" value="relacionamento" checked> Relacionamento: convidados, almoço, reunião, coquetel…</label>
+          <label class="opcao"><input type="radio" name="origem-envio" value="scan"> Scan de crachá: quem teve o crachá lido no estande ou numa ativação</label>
+          <label class="campo" id="campo-onde-scan" hidden>Onde os crachás foram lidos? <select id="onde-scan"></select></label>
+          <p id="nota-origem" class="nota" hidden></p>
+        </div>
         <div class="caixa-lista">
           <p><b>Esta planilha é…</b></p>
           <label class="opcao"><input type="radio" name="tipo-envio" value="nova" checked> Uma lista nova</label>
@@ -313,9 +392,9 @@
   <script src="supabase.js"></script>
   <script async src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="regras.js?v=8"></script>
-  <script src="visual.js?v=8"></script>
-  <script src="planilha.js?v=8"></script>
-  <script src="app.js?v=8"></script>
+  <script src="regras.js?v=9"></script>
+  <script src="visual.js?v=9"></script>
+  <script src="planilha.js?v=9"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

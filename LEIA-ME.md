@@ -4,7 +4,14 @@ Site onde o time sobe as listas de cada evento e vê, ao vivo, quais clientes en
 
 Este pacote já está ligado ao seu projeto do Supabase (o config.js está preenchido).
 
-Para colocar no ar são quatro partes. Faça uma de cada vez, na ordem.
+**O site já está no ar? Para receber o scan de crachá (versão 9), são só 2 passos:**
+
+1. **Supabase:** entre no projeto, clique em **SQL Editor**, cole tudo do arquivo **banco.sql** e clique em **Run**. Tem que aparecer “Success”. Ele só acrescenta uma coluna nova e não apaga nada.
+2. **GitHub:** clique em **Add file** → **Upload files**, arraste todos os arquivos do zip e clique em **Commit changes**. Espere 1 ou 2 minutos e aperte **Ctrl + F5** no site.
+
+Se você fizer só o passo 2, o site funciona normal e mostra um aviso amarelo lembrando do passo 1.
+
+Para colocar no ar pela primeira vez são quatro partes. Faça uma de cada vez, na ordem.
 
 ---
 
@@ -73,13 +80,15 @@ Para colocar no ar são quatro partes. Faça uma de cada vez, na ordem.
 - **Compilado do ano:** suba o mesmo arquivo e escolha “Uma atualização de uma lista que já está no mapa”. “Somar só o que é novo” acrescenta o que faltava; “Trocar a lista inteira” substitui a versão anterior (use quando corrigiu nomes ou tirou linhas). Em **Gerenciar listas** dá para ver cada envio, quando e por quem.
 - **MU e grade:** se a planilha tiver as colunas MU e Grade, o site filtra por MU e mostra quantas pessoas há em cada grade. Sem a coluna Grade, ele descobre pelo cargo (vale também para listas que já estavam no mapa).
 - **Aba “Grades por empresa”:** uma tabela com todas as empresas nas linhas e as grades nas colunas. Clique num número para ver quem são as pessoas; clique no nome da empresa ou da pessoa para ver a história. O botão “Baixar esta tabela (Excel)” gera a planilha para acompanhar. Dá para mandar o link direto desta aba: é o endereço do site com #grades no final.
+- **Aba “Scan de crachá”:** para os leads que vieram do scan de crachá (todo mundo que passou no estande ou numa ativação). Clique em **Subir scan de crachá**, escolha o arquivo do jeito que veio do app de leitura do evento e diga de qual evento é. A mesma pessoa lida mais de uma vez no mesmo dia e no mesmo lugar conta uma vez; em dias diferentes, ou no estande e numa palestra, conta separado. A aba mostra quantas pessoas foram escaneadas, por evento e por dia, onde, as grades e quem também está nas listas de relacionamento (convite, almoço, reunião). O link direto é o endereço do site com #scan no final.
+- **Scan no mapa:** as pessoas escaneadas também aparecem no mapa, marcadas como “Scan de crachá”, junto com o resto da história delas. O filtro **Origem** (Tudo, Relacionamento ou Scan de crachá) aparece no mapa e na aba de grades quando já tem scan.
 - **Anos:** sem a data, a interação entra no ano escolhido. Quando houver mais de um ano, aparece o filtro de ano, e cada empresa ou pessoa mostra se também interagiu em outro ano.
 - **Errou a lista?** Clique em **Gerenciar listas** e em **Excluir** na lista errada.
 - **Mesma empresa com dois nomes?** Em **Gerenciar listas**, use **A mesma empresa apareceu com dois nomes?**. As próximas listas já entram com o nome certo.
-- **Atualizar o site depois:** no GitHub, clique em **Add file** → **Upload files**, arraste todos os arquivos novos e clique em **Commit changes**. Se o seu config.js no GitHub já tem os dados do Supabase, não suba o config.js do zip (ele está em branco). O Render atualiza sozinho em 1 ou 2 minutos; depois aperte **Ctrl + F5** no site.
+- **Atualizar o site depois:** no GitHub, clique em **Add file** → **Upload files**, arraste todos os arquivos novos e clique em **Commit changes**. O config.js deste zip já vem com os dados do seu Supabase, então pode subir junto. O Render atualiza sozinho em 1 ou 2 minutos; depois aperte **Ctrl + F5** no site.
 - **Logo da Capgemini no topo (opcional):** suba no GitHub o arquivo oficial do logo com o nome `logo-capgemini.svg` e ele aparece sozinho.
 - **Projeto parado:** no plano grátis, o Supabase pausa o projeto depois de uns dias sem ninguém usar. Se o site parar de carregar, entre no Supabase e clique em **Restore project**.
-- **Privacidade (LGPD):** o site guarda empresa, nome, cargo e tipo de interação. E-mails servem só para descobrir a empresa e não são guardados. Pessoas da própria Capgemini ficam de fora sozinhas.
+- **Privacidade (LGPD):** o site guarda empresa, nome, cargo e tipo de interação. E-mails servem só para descobrir a empresa e não são guardados; telefone e outras colunas do arquivo de scan também não. Pessoas da própria Capgemini ficam de fora sozinhas. O arquivo original do scan continua sendo a fonte para o follow-up dos leads.
 
 ## Arquivos
 

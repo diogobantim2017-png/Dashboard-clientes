@@ -2,6 +2,7 @@
 -- Copie tudo, cole no SQL Editor do Supabase e clique em Run.
 -- Pode rodar de novo sem problema: nada é apagado. Se você rodou uma versão anterior, rode esta também.
 -- Cada lista fica gravada com quem subiu (o próprio banco anota o usuário que fez login).
+-- Versão 9: a coluna "origem" separa as listas de relacionamento (convidados, almoços, reuniões…) do scan de crachá.
 
 -- 1) Tabela com cada contato de uma empresa num evento
 create table if not exists public.cruz_interacoes (
@@ -22,6 +23,7 @@ create table if not exists public.cruz_interacoes (
   mu text,
   grade text,
   lista text,
+  origem text not null default 'relacionamento',
   criado_em timestamptz not null default now()
 );
 -- Para quem já tinha rodado uma versão anterior: acrescenta o que falta
@@ -30,6 +32,7 @@ alter table public.cruz_interacoes add column if not exists enviado_por_id uuid 
 alter table public.cruz_interacoes add column if not exists mu text;
 alter table public.cruz_interacoes add column if not exists grade text;
 alter table public.cruz_interacoes add column if not exists lista text;
+alter table public.cruz_interacoes add column if not exists origem text not null default 'relacionamento';
 create index if not exists cruz_interacoes_lista_idx on public.cruz_interacoes (lista);
 create index if not exists cruz_interacoes_empresa_idx on public.cruz_interacoes (empresa);
 create index if not exists cruz_interacoes_lote_idx on public.cruz_interacoes (lote);
@@ -84,3 +87,6 @@ begin
     alter publication supabase_realtime add table public.cruz_apelidos;
   end if;
 end $$;
+
+-- 5) Avisa o Supabase que a tabela ganhou coluna nova (o site enxerga na hora)
+notify pgrst, 'reload schema';

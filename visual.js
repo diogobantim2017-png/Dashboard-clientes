@@ -19,6 +19,36 @@
   const fmtData = (s) => { const [a, m, d] = partes(s); if (!(a && m && d)) return ''; return semDia(s) ? `${a}, sem data` : `${d}/${m}/${a}`; };
   const fmtDataCurta = (s) => { const [a, m, d] = partes(s); if (!(a && m && d)) return ''; return semDia(s) ? `${a}, sem data` : `${Number(d)} ${MESES[Number(m) - 1] || m} ${a}`; };
   const plural = (n, um, varios) => `${fmtN(n)} ${Number(n) === 1 ? um : varios}`;
+  // Período de um evento de vários dias: "24 a 26/08/2026" (ou "24 a 26 ago 2026" na versão curta).
+  const fmtPeriodo = (datas, curta = false) => {
+    const lista = [...new Set((datas || []).map((d) => String(d || '').slice(0, 10)).filter(Boolean))].sort();
+    if (!lista.length) return '';
+    const fmt = curta ? fmtDataCurta : fmtData;
+    const cheias = lista.filter((d) => !semDia(d));
+    if (!cheias.length || lista.length === 1) return fmt(lista[0]);
+    const [a1, m1, d1] = partes(cheias[0]);
+    const [a2, m2, d2] = partes(cheias[cheias.length - 1]);
+    if (cheias.length === 1) return fmt(cheias[0]);
+    if (curta) {
+      if (a1 === a2 && m1 === m2) return `${Number(d1)} a ${Number(d2)} ${MESES[Number(m1) - 1]} ${a1}`;
+      if (a1 === a2) return `${Number(d1)} ${MESES[Number(m1) - 1]} a ${Number(d2)} ${MESES[Number(m2) - 1]} ${a1}`;
+      return `${fmtDataCurta(cheias[0])} a ${fmtDataCurta(cheias[cheias.length - 1])}`;
+    }
+    if (a1 === a2 && m1 === m2) return `${d1} a ${d2}/${m1}/${a1}`;
+    if (a1 === a2) return `${d1}/${m1} a ${d2}/${m2}/${a1}`;
+    return `${fmtData(cheias[0])} a ${fmtData(cheias[cheias.length - 1])}`;
+  };
+  // Dias soltos de um mesmo evento: "24 e 25/08".
+  const fmtDias = (datas) => {
+    const lista = [...new Set((datas || []).filter(Boolean))].sort();
+    if (!lista.length) return '';
+    if (lista.every(semDia)) return `${partes(lista[0])[0]}, sem data`;
+    const dm = lista.filter((d) => !semDia(d)).map((d) => { const [, m, dd] = partes(d); return { m, d: dd }; });
+    const mesmoMes = dm.every((x) => x.m === dm[0].m);
+    const itens = mesmoMes ? dm.map((x) => x.d) : dm.map((x) => `${x.d}/${x.m}`);
+    const texto = juntaE(itens);
+    return mesmoMes ? `${texto}/${dm[0].m}` : texto;
+  };
   const porNome = (a, b) => String(a ?? '').localeCompare(String(b ?? ''), 'pt-BR');
   const juntaE = (lista) => (lista.length <= 1 ? lista.join('') : `${lista.slice(0, -1).join(', ')} e ${lista[lista.length - 1]}`);
 
@@ -56,6 +86,7 @@
     lista: ['M8 6h13', 'M8 12h13', 'M8 18h13', 'M3 6h.01', 'M3 12h.01', 'M3 18h.01'],
     fechar: ['M18 6L6 18', 'M6 6l12 12'],
     grade: ['M4 20V10', 'M10 20V4', 'M16 20v-7', 'M22 20H2'],
+    cracha: ['M5 6h14v15H5z', 'M9 6V3h6v3', 'M12 10.5a2 2 0 1 1 0 4a2 2 0 0 1 0-4z', 'M8.5 18.5c.6-1.4 1.9-2 3.5-2s2.9.6 3.5 2'],
   };
   const icone = (nome, classe = 'cz-icone') => {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -94,6 +125,9 @@
     if (cor) t.style.setProperty('--tag', cor);
     return t;
   };
+  // Marca de "veio do scan de crachá" nas histórias e listas.
+  const marcaScan = (texto = 'Scan de crachá') => el('span', { class: 'cz-marca-scan' }, icone('cracha', 'cz-icone cz-icone-p'), el('span', { text: texto }));
+  const ehScan = (l) => Boolean(l) && l.origem === 'scan';
 
   /* ---------- Botões de filtro (ano, MU, setor) ---------- */
 
@@ -278,6 +312,12 @@
     }));
   };
 
+  function desenhaFiltrosAtivos(caixa, filtros) {
+    caixa.replaceChildren();
+    const avisos = avisosFiltro(filtros);
+    if (avisos) caixa.append(avisos);
+  }
+
   const bolinhasDe = (n, total) => {
     const bolinhas = el('span', { class: 'cz-bolinhas', 'aria-hidden': 'true' });
     if (total <= 12) for (let i = 0; i < total; i += 1) bolinhas.append(el('i', { class: i < n ? 'is-cheia' : '' }));
@@ -362,7 +402,9 @@
     const anos = [...new Set(ordem.map((g) => g.data.slice(0, 4)))].sort();
     const ultimoAno = anos[anos.length - 1];
     const primeiraDoAno = ordem.find((g) => g.data.slice(0, 4) === ultimoAno);
-    let frase = `Teve ${plural(total, 'interação', 'interações')} com a Capgemini em ${plural(ordem.length, 'evento', 'eventos')}${extra || ''}.`;
+    // Um evento de vários dias aparece em mais de um dia na linha do tempo, mas conta como um evento só.
+    const eventos = new Set(ordem.map((g) => g.evento)).size;
+    let frase = `Teve ${plural(total, 'interação', 'interações')} com a Capgemini em ${plural(eventos, 'evento', 'eventos')}${extra || ''}.`;
     if (anos.length > 1) frase += ` Anos com interação: ${juntaE(anos)}.`;
     if (primeiraDoAno) frase += ` Primeira interação de ${ultimoAno}: ${fmtDataCurta(primeiraDoAno.data)}, no ${primeiraDoAno.evento}.`;
     return frase;
@@ -411,6 +453,7 @@
           nome,
           p.cargo ? el('span', { class: 'cz-pessoa-cargo', text: p.cargo }) : null,
           el('span', { class: 'cz-interacao' }, iconeDaInteracao(tipo), el('span', { text: tipo })),
+          ehScan(p) ? marcaScan() : null,
           p.observacoes ? el('span', { class: 'cz-pessoa-obs', text: p.observacoes }) : null);
       }));
   }
@@ -438,13 +481,115 @@
         const cargoDiferente = item.cargo && info.cargo && item.cargo !== info.cargo;
         return el('li', { class: 'cz-pessoa' },
           el('span', { class: 'cz-interacao' }, iconeDaInteracao(tipo), el('span', { text: tipo })),
+          ehScan(item) ? marcaScan() : null,
           cargoDiferente ? el('span', { class: 'cz-pessoa-cargo', text: `Cargo na época: ${item.cargo}` }) : null,
           item.observacoes ? el('span', { class: 'cz-pessoa-obs', text: item.observacoes }) : null);
       }));
   }
 
+  /* ---------- Aba de scan de crachá ---------- */
+
+  // itens: [{ icone, valor, texto }]
+  function desenhaCartoesNumero(caixa, itens) {
+    caixa.replaceChildren(...itens.map((i) => el('div', { class: 'numero' },
+      el('span', { class: 'numero-icone' }, icone(i.icone)),
+      el('span', { class: 'numero-valor', text: fmtN(i.valor) }),
+      el('span', { class: 'numero-texto', text: i.texto }))));
+  }
+
+  // eventos: [{ evento, inicio, fim, leituras, pessoas, empresas, dias: [{ data, pessoas }] }]
+  function desenhaEventosScan(caixa, eventos, ativo, aoEscolher) {
+    caixa.replaceChildren();
+    if (!eventos.length) { caixa.append(el('p', { class: 'cz-vazio', text: 'Nenhum scan de crachá com esses filtros.' })); return; }
+    const anos = new Set(eventos.map((e) => String(e.inicio).slice(0, 4)));
+    const ol = el('ol', { class: 'cz-tempo' });
+    let anoAtual = '';
+    for (const e of eventos) {
+      const ano = String(e.inicio).slice(0, 4);
+      if (anos.size > 1 && ano !== anoAtual) {
+        ol.append(el('li', { class: 'cz-tempo-ano', 'aria-hidden': 'true' }, el('span', { text: ano })));
+        anoAtual = ano;
+      }
+      const escolhido = ativo === e.evento;
+      const maiorDia = Math.max(1, ...e.dias.map((d) => d.pessoas));
+      const dias = e.dias.length > 1 ? el('ul', { class: 'cz-dias', 'aria-label': 'Pessoas escaneadas por dia' }, ...e.dias.map((d) => {
+        const preenchido = el('span', { class: 'cz-dia-preench' });
+        preenchido.style.width = `${(d.pessoas / maiorDia) * 100}%`;
+        return el('li', {},
+          el('span', { class: 'cz-dia-data', text: fmtDataCurta(d.data).replace(/ \d{4}$/, '') }),
+          el('span', { class: 'cz-dia-barra', 'aria-hidden': 'true' }, preenchido),
+          el('span', { class: 'cz-dia-num', text: fmtN(d.pessoas) }));
+      })) : null;
+      const botao = el('button', { type: 'button', class: `cz-evento${escolhido ? ' is-ativo' : ''}`, 'aria-pressed': String(escolhido) },
+        el('span', { class: 'cz-evento-data' }, icone('calendario', 'cz-icone cz-icone-p'), el('span', { text: fmtPeriodo(e.dias.map((d) => d.data), true) })),
+        el('span', { class: 'cz-evento-nome', text: e.evento }),
+        el('span', { class: 'cz-evento-num' }, el('b', { text: fmtN(e.pessoas) }), el('span', { text: Number(e.pessoas) === 1 ? ' pessoa escaneada' : ' pessoas escaneadas' })),
+        el('span', { class: 'cz-evento-frase', text: `${plural(e.empresas, 'empresa', 'empresas')}${e.leituras > e.pessoas ? `, ${plural(e.leituras, 'leitura', 'leituras')}` : ''}` }),
+        dias);
+      botao.addEventListener('click', () => aoEscolher(escolhido ? '' : e.evento));
+      ol.append(el('li', { class: 'cz-tempo-item' }, botao));
+    }
+    caixa.append(ol);
+  }
+
+  const cabecalhoTabela = (colunas) => el('thead', {}, el('tr', {}, ...colunas.map(([t, classe]) => el('th', { scope: 'col', class: classe || '', text: t }))));
+
+  // pessoas: [{ chave, nome, cargo, grade, empresa, eventos: [{ evento, dias, tipos }], relacionamento: [{ evento, data, interacao }] }]
+  function desenhaTabelaScanPessoas(caixa, pessoas, opcoes) {
+    const { aoEscolher, aoVerEmpresa } = opcoes;
+    caixa.replaceChildren();
+    if (!pessoas.length) { caixa.append(el('p', { class: 'cz-vazio', text: 'Ninguém encontrado com esses filtros.' })); return; }
+    const linhas = pessoas.map((p) => {
+      const nome = el('button', { type: 'button', class: 'cz-pessoa-link', text: p.nome, title: 'Ver a história desta pessoa no mapa' });
+      nome.addEventListener('click', () => aoEscolher(p.chave));
+      const empresa = el('button', { type: 'button', class: 'cz-pessoa-link cz-link-discreto', text: p.empresa, title: 'Ver a história desta empresa no mapa' });
+      empresa.addEventListener('click', () => aoVerEmpresa(p.empresa));
+      const onde = el('div', { class: 'cz-scan-onde' }, ...p.eventos.map((e) => el('span', {},
+        el('b', { text: e.evento }), el('span', { text: ` · ${fmtDias(e.dias)} · ${e.tipos.join(', ')}` }))));
+      const rel = p.relacionamento.length
+        ? el('div', { class: 'cz-scan-rel' }, ...p.relacionamento.slice(0, 2).map((r) => el('span', { text: `${r.interacao} · ${r.evento}` })),
+          p.relacionamento.length > 2 ? el('span', { class: 'cz-scan-mais', text: `e mais ${plural(p.relacionamento.length - 2, 'interação', 'interações')}` }) : null)
+        : el('span', { class: 'cz-zero', 'aria-label': 'Não está no relacionamento', text: '—' });
+      return el('tr', {},
+        el('td', {}, nome),
+        el('td', { text: p.cargo || '' }),
+        el('td', {}, el('span', { class: 'cz-grade-pilula', text: p.grade })),
+        el('td', {}, empresa),
+        el('td', {}, onde),
+        el('td', {}, rel));
+    });
+    caixa.append(el('div', { class: 'cz-tabela-caixa' }, el('table', { class: 'cz-tabela-pessoas cz-tabela-scan' },
+      cabecalhoTabela([['Pessoa'], ['Cargo'], ['Grade'], ['Empresa'], ['Onde foi escaneada'], ['Relacionamento']]),
+      el('tbody', {}, ...linhas))));
+  }
+
+  // empresas: [{ empresa, mu, pessoas, alta, eventos, relacionamento: { interacoes, eventos, anos } | null }]
+  function desenhaTabelaScanEmpresas(caixa, empresas, opcoes) {
+    const { aoEscolher, corDe } = opcoes;
+    caixa.replaceChildren();
+    if (!empresas.length) { caixa.append(el('p', { class: 'cz-vazio', text: 'Nenhuma empresa encontrada com esses filtros.' })); return; }
+    const linhas = empresas.map((e) => {
+      const nome = el('button', { type: 'button', class: 'cz-pessoa-link', text: e.empresa, title: 'Ver a história desta empresa no mapa' });
+      nome.addEventListener('click', () => aoEscolher(e.empresa));
+      const re = e.relacionamento;
+      const rel = re
+        ? el('span', { class: 'cz-scan-rel-sim', text: `${plural(re.interacoes, 'interação', 'interações')}${re.anos.length ? ` (${juntaE(re.anos)})` : ''}` })
+        : el('span', { class: 'cz-zero', 'aria-label': 'Não está no relacionamento', text: '—' });
+      return el('tr', {},
+        el('td', {}, el('div', { class: 'cz-celula-empresa' }, nome, e.mu ? tag(e.mu, corDe && corDe(e.mu)) : null)),
+        el('td', { class: 'cz-num', text: fmtN(e.pessoas) }),
+        el('td', { class: 'cz-num', text: e.alta ? fmtN(e.alta) : '–' }),
+        el('td', { text: e.eventos.join(', ') }),
+        el('td', {}, rel));
+    });
+    caixa.append(el('div', { class: 'cz-tabela-caixa' }, el('table', { class: 'cz-tabela-pessoas cz-tabela-scan' },
+      cabecalhoTabela([['Empresa'], ['Pessoas', 'cz-num'], ['Diretoria ou acima', 'cz-num'], ['Eventos'], ['Relacionamento']]),
+      el('tbody', {}, ...linhas))));
+  }
+
   return {
-    VERSAO: '8', MESES, fmtN, fmtData, fmtDataCurta, plural, porNome, juntaE, el, icone,
+    VERSAO: '9', MESES, fmtN, fmtData, fmtDataCurta, fmtPeriodo, fmtDias, plural, porNome, juntaE, el, icone, marcaScan,
     desenhaChips, desenhaSetores, desenhaLinhaDoTempo, desenhaGrades, desenhaTabelaGrades, desenhaListaPessoas, desenhaAlternador, desenhaEmpresas, desenhaPessoas, desenhaDetalhe, desenhaDetalhePessoa,
+    desenhaCartoesNumero, desenhaEventosScan, desenhaTabelaScanPessoas, desenhaTabelaScanEmpresas, desenhaFiltrosAtivos,
   };
 });
